@@ -72,6 +72,26 @@ int main() {
     console.print(Console::escape_markup("[red]literal[/red]"));
     require(sink.str().find("[red]literal[/red]") != std::string::npos &&
             sink.str().find("\x1b[") == std::string::npos, "Markup escaping helper failed");
+    sink.str({}); sink.clear();
+    console.write_live_line("status update");
+    require(sink.str().find("\rstatus update\x1b[K") != std::string::npos &&
+            sink.str().find("\x1b[2K") == std::string::npos,
+            "Live line update should write then erase trailing characters, not clear before drawing");
+    sink.str({}); sink.clear();
+    console.print("[b y]short aliases[/]");
+    require(sink.str().find("\x1b[33;1mshort aliases\x1b[0m") != std::string::npos,
+            "Short bold/yellow markup aliases failed");
+    console.SetColor(Color::green);
+    sink.str({}); sink.clear(); console.print("default color");
+    require(sink.str().find("\x1b[32mdefault color\x1b[0m") != std::string::npos,
+            "Console default color failed");
+    console.SetTheme(Theme::OneDarkPro());
+    require(console.theme().name == "OneDarkPro" && console.theme().find_role("number") != nullptr,
+            "Built-in theme role lookup failed");
+    console.SetTheme(Theme::MaterialDesignDark());
+    require(console.theme().name == "MaterialDesignDark", "Material design dark theme failed");
+    console.SetTheme(Theme::MaterialDesignLight());
+    require(console.theme().name == "MaterialDesignLight", "Material design light theme failed");
 
     // Colorma-style formatting tokens.
     sink.str({}); sink.clear();
@@ -183,6 +203,18 @@ int main() {
     (void)empty_task;
     const auto indeterminate_task = progress.add_task("Indeterminate");
     (void)indeterminate_task;
+    progress.set_bar_width(16);
+    progress.set_description_width(18);
+    progress.set_description_alignment(ProgressAlignment::right);
+    progress.set_time_format("{m}m {s}s");
+    progress.set_file_info("download.bin | 1.2 MiB / 2.0 MiB | 240 KiB/s");
+    require(progress.render().find("download.bin") != std::string::npos,
+            "Progress file information failed");
+    progress.set_file_progress(512U * 1024U, 1024U * 1024U);
+    require(progress.render().find("/s") != std::string::npos,
+            "Progress file transfer speed formatting failed");
+    require_throws([&] { progress.set_file_progress(2, 1); },
+                   "File progress beyond total bytes must throw");
     progress.set_pulse_color(Color::yellow);
     require(progress.render().find("[bold yellow]") != std::string::npos,
             "Progress pulse color customization failed");

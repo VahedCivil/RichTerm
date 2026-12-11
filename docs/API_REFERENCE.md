@@ -1,4 +1,4 @@
-# API Reference (0.3.0)
+# API Reference (0.4.0)
 
 ## Headers
 
@@ -27,6 +27,8 @@
 - `clear()` clears an interactive terminal and does nothing for redirected streams.
 - `is_terminal()` and `supports_live_output()` expose terminal detection.
 - `render_markup(text, base_style)` returns rendered text without adding a newline.
+- `SetColor(foreground, background)` sets the default style for untagged output.
+- `SetTheme(theme)` applies a built-in or user-defined `Theme`; presets are `OneDarkPro()`, `MaterialDesignDark()` and `MaterialDesignLight()`. Semantic roles are available through `theme.find_role(name)`.
 
 On Windows, a real console output handle is initialized for UTF-8 and Virtual Terminal processing. CMake consumers using MSVC inherit `/utf-8`. This fixes box-drawing and spinner glyphs when the active terminal font supports them.
 
@@ -51,6 +53,8 @@ progress.stop();
 
 On a recognized terminal, `start()` launches a small refresh thread and redraws the task frame in place. Task changes are synchronized; `tasks()` returns a snapshot copy. `stop()` joins the worker and leaves the final frame visible. `auto_refresh=false` disables the worker. When output is redirected, Progress prints an initial snapshot at `start()`, a final snapshot at `stop()`, and intermediate snapshots on explicit `refresh()` calls. It never emits cursor-control sequences in this mode.
 
+Use `set_bar_width()` and `set_description_width()` and `set_description_alignment()` to configure the description column. `set_show_elapsed()` and `set_show_remaining()` control timing columns. `set_time_format()` accepts `{h}`, `{m}` and `{s}` tokens. `set_file_progress(completed_bytes, total_bytes)` adds file sizes and average transfer speed; `set_file_info()` sets a custom information line. The average speed is measured from Progress construction time.
+
 The refresh rate must be finite and within `(0, 1000]` frames per second. Totals and completion values must be finite and non-negative. A zero total is displayed as complete.
 
 ## Status
@@ -62,7 +66,7 @@ status.update("Running tests");
 status.stop("All checks passed");
 ```
 
-Status displays an animated Unicode spinner on interactive terminals. On redirected streams it emits ordinary log lines. The refresh rate must be finite and within `(0, 1000]`.
+Status displays an animated Unicode spinner on interactive terminals. Single-line refreshes now write the new frame before erasing trailing characters rather than clearing the entire line first. On redirected streams it emits ordinary log lines. The refresh rate must be finite and within `(0, 1000]`. Console serializes individual writes, but concurrent multi-line Progress and single-line Status cursor regions are not a fully multiplexed live layout; avoid running both renderers simultaneously on the same terminal until a shared live-layout manager is introduced.
 
 ## Threading and lifetime
 
@@ -103,4 +107,8 @@ Malformed format strings, incompatible types, missing/extra arguments, invalid s
 
 - `set_bar_color(Color)` changes the completed portion of determinate bars.
 - `set_pulse_color(Color)` changes the indeterminate pulse glyph.
+
+## BBCode aliases
+
+`b` is bold, `i` italic, `u` underline, `r` red, `g` green, `y` yellow, `bl` blue, `k` black, `m` magenta, `c` cyan and `w` white. The `bl` alias is deliberately distinct from `b` (bold) and `k` (black).
 

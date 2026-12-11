@@ -113,6 +113,8 @@ inline std::optional<Color> parse_color(std::string_view name) {
         {"bright_black",Color::bright_black},{"bright_red",Color::bright_red},{"bright_green",Color::bright_green},
         {"bright_yellow",Color::bright_yellow},{"bright_blue",Color::bright_blue},
         {"bright_magenta",Color::bright_magenta},{"bright_cyan",Color::bright_cyan},{"bright_white",Color::bright_white},
+        {"k",Color::black},{"r",Color::red},{"g",Color::green},{"y",Color::yellow},
+        {"bl",Color::blue},{"m",Color::magenta},{"c",Color::cyan},{"w",Color::white},
         {"grey0",Color::bright_black},{"gray0",Color::bright_black}
     };
     for (const auto& [key, value] : colors) if (key == name) return value;
@@ -125,11 +127,11 @@ inline bool parse_markup_style(std::string_view tag, StyleState& state) {
     bool background_next = false;
     while (words >> word) {
         if (word == "on") { background_next = true; continue; }
-        if (word == "bold" || word == "strong") { state.attributes.push_back(Style::bold); recognized = true; continue; }
-        if (word == "dim") { state.attributes.push_back(Style::dim); recognized = true; continue; }
+        if (word == "bold" || word == "strong" || word == "b") { state.attributes.push_back(Style::bold); recognized = true; continue; }
+        if (word == "dim" || word == "d") { state.attributes.push_back(Style::dim); recognized = true; continue; }
         if (word == "italic" || word == "i") { state.attributes.push_back(Style::italic); recognized = true; continue; }
         if (word == "underline" || word == "u") { state.attributes.push_back(Style::underline); recognized = true; continue; }
-        if (word == "reverse") { state.attributes.push_back(Style::reverse); recognized = true; continue; }
+        if (word == "reverse" || word == "rvs") { state.attributes.push_back(Style::reverse); recognized = true; continue; }
         if (word == "strike" || word == "strikethrough") { state.attributes.push_back(Style::strike); recognized = true; continue; }
         if (auto color = parse_color(word)) {
             if (background_next) state.background = *color;
@@ -160,6 +162,15 @@ public:
     [[nodiscard]] bool is_terminal() const noexcept { return detail::stream_is_terminal(*stream_); }
     [[nodiscard]] bool supports_live_output() const noexcept { return is_terminal(); }
     [[nodiscard]] const ConsoleOptions& options() const noexcept { return options_; }
+    void SetColor(Color foreground, std::optional<Color> background = std::nullopt) noexcept {
+        default_style_.foreground = foreground;
+        default_style_.background = background;
+        theme_.default_style = default_style_;
+    }
+    void SetTheme(const Theme& theme) { default_style_ = theme.default_style; theme_ = theme; }
+    [[nodiscard]] const Theme& theme() const noexcept { return theme_; }
+    void set_default_style(StyleState style) { default_style_ = std::move(style); }
+    [[nodiscard]] const StyleState& default_style() const noexcept { return default_style_; }
     void set_color_mode(ColorMode mode) noexcept { options_.color = mode; }
     void set_width(int width) noexcept { if (width > 0) options_.width = width; }
     void set_markup(bool enabled) noexcept { options_.markup = enabled; }
@@ -170,10 +181,11 @@ public:
     }
 
     [[nodiscard]] std::string render_markup(std::string_view text, const StyleState& base = {}) const {
-        if (!options_.markup) return to_ansi(base, text, effective_color_mode());
+        StyleState initial = base.empty() ? default_style_ : base;
+        if (!options_.markup) return to_ansi(initial, text, effective_color_mode());
         struct Frame { std::string tag; StyleState state; };
         std::vector<Frame> stack;
-        stack.push_back({{}, base});
+        stack.push_back({{}, std::move(initial)});
         std::string output;
         std::string plain;
         auto flush = [&] {
@@ -299,8 +311,9 @@ public:
     void write_live_line(std::string_view markup, bool finish_line = false) {
         const std::string rendered = render_markup(markup);
         std::lock_guard<std::mutex> lock(output_mutex_);
-        *stream_ << "\r\x1b[2K";
+        *stream_ << "\r";
         stream_->write(rendered.data(), static_cast<std::streamsize>(rendered.size()));
+        *stream_ << "\x1b[K";
         if (finish_line) *stream_ << '\n';
         stream_->flush();
     }
@@ -376,6 +389,8 @@ private:
     }
     std::ostream* stream_;
     ConsoleOptions options_;
+    StyleState default_style_{};
+    Theme theme_{};
     mutable std::mutex output_mutex_;
 };
 

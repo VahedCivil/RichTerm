@@ -2,7 +2,9 @@
 
 int main() {
     richterm::Console console;
-    richterm::Panel panel("Panel content wraps to fit the selected width.", "Build summary");
-    panel.set_width(38).set_padding(1).set_border_style("bright_blue");
+    richterm::Panel panel("[green]Build succeeded[/]. All targets compiled with C++20.\n"
+                          "[dim]Install:[/] cmake --install build",
+                          "Release summary");
+    panel.set_width(56).set_padding(1).set_border_style("cyan");
     console.print(panel);
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — Progress customization, themes and smoother live status
+
+- Added `Console::SetColor()` and `Console::SetTheme()` with OneDarkPro, MaterialDesignDark and MaterialDesignLight presets and customizable semantic role styles.
+- Added unambiguous BBCode aliases: `b` for bold, `bl` for blue and single-letter aliases for other basic colors/styles.
+- Added Progress description width/alignment, elapsed/remaining time controls, custom time tokens, file size and average transfer speed display.
+- Changed live single-line updates to draw first and erase only trailing characters, avoiding a full-line clear before each Status frame.
+- Reworked all standalone examples and added a comprehensive `richterm_showcase` demonstration.
+- Added screenshot/GIF instructions and version 0.4.0 documentation.
+- Added regression coverage for aliases, themes, progress options, file progress and live line output.
+
 ## 0.3.0 — Panels, Unicode tables and richer console helpers
 
 - Added short BBCode closing tag `[/]` and a helper for escaping literal markup text.

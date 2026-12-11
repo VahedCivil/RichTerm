@@ -1,4 +1,4 @@
-# RichTerm 0.3.0 — کتابخانهٔ قالب‌بندی و نمایش حرفه‌ای خروجی کنسول در C++
+# RichTerm 0.4.0 — کتابخانهٔ قالب‌بندی و نمایش حرفه‌ای خروجی کنسول در C++
 
 **RichTerm** یک کتابخانهٔ مستقل و ماژولار C++20 برای چاپ رنگی، قالب‌بندی رشته و اعداد، نشانه‌گذاری شبیه BBCode، جدول، نوار پیشرفت انیمیشنی و Status Spinner است.
 
@@ -117,7 +117,7 @@ progress.set_pulse_color(richterm::Color::bright_cyan);
 
 برای BBCode می‌توان از `[/]` برای بستن آخرین تگ باز استفاده کرد. تابع `Console::escape_markup()` نیز براکت‌های متن ورودی را Escape می‌کند.
 
-مثال‌های مستقل در `examples/` قرار دارند. تصاویر ثابت را در `docs/images/` و GIFهای نمایشی را در `docs/gifs/` قرار دهید.
+مثال‌های مستقل در `examples/` قرار دارند. تصاویر ثابت را در `docs/screenshots/` و GIFهای نمایشی را در `docs/gifs/` قرار دهید.
 
 ## مشارکت
 
@@ -126,3 +126,14 @@ progress.set_pulse_color(richterm::Color::bright_cyan);
 ## کلیدواژه‌ها
 
 `C++ terminal library`، `C++ console styling`، `Rich for C++`، `BBCode markup`، `ANSI colors`، `CMake C++20`، `Unicode console table`، `animated progress bar`، `terminal spinner`، `numeric formatting`، `ColormaCpp`، `Python Rich alternative`
+
+
+## نسخهٔ 0.4.0
+
+- تنظیم عرض و تراز ستون توضیحات Progress و کنترل نمایش زمان سپری‌شده و باقی‌مانده.
+- قالب سفارشی زمان با توکن‌های `{h}`، `{m}` و `{s}` و نمایش اندازهٔ فایل و سرعت متوسط انتقال.
+- متدهای `Console::SetColor()` و `Console::SetTheme()` به همراه تم‌های OneDarkPro و MaterialDesign.
+- مخفف‌های BBCode بدون ابهام؛ برای نمونه `b` برای Bold و `bl` برای Blue.
+- بهبود بازنویسی خط زندهٔ Status برای کاهش Flicker.
+- مثال جامع `richterm_showcase` در کنار بازنویسی مثال‌های مستقل.
+- فایل GIF نمایشی را در `docs/gifs/richterm-showcase.gif` و تصاویر را در `docs/screenshots/` قرار دهید.

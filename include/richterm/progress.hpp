@@ -9,6 +9,7 @@
 #include <cmath>
 #include <condition_variable>
 #include <cstddef>
+#include <cstdint>
 #include <iomanip>
 #include <mutex>
 #include <optional>
@@ -29,6 +30,7 @@ inline std::string repeat_utf8(std::string_view glyph, std::size_t count) {
 }
 
 using TaskId = std::size_t;
+enum class ProgressAlignment { left, center, right };
 
 inline std::string_view progress_color_name(Color color) noexcept {
     switch (color) {
@@ -162,6 +164,45 @@ public:
     [[nodiscard]] bool active() const noexcept { return active_.load(std::memory_order_acquire); }
     void set_bar_color(Color color) noexcept { bar_color_.store(color, std::memory_order_relaxed); }
     void set_pulse_color(Color color) noexcept { pulse_color_.store(color, std::memory_order_relaxed); }
+    void set_bar_width(std::size_t width) noexcept { bar_width_.store(std::max<std::size_t>(4, width), std::memory_order_relaxed); request_refresh(); }
+    void set_description_width(std::size_t width) noexcept { description_width_.store(width, std::memory_order_relaxed); request_refresh(); }
+    void set_description_alignment(ProgressAlignment alignment) noexcept { description_alignment_.store(alignment, std::memory_order_relaxed); request_refresh(); }
+    void set_show_elapsed(bool enabled) noexcept { show_elapsed_.store(enabled, std::memory_order_relaxed); request_refresh(); }
+    void set_show_remaining(bool enabled) noexcept { show_remaining_.store(enabled, std::memory_order_relaxed); request_refresh(); }
+    void set_time_format(std::string format_string) {
+        std::lock_guard<std::mutex> lock(options_mutex_);
+        time_format_ = std::move(format_string);
+        request_refresh();
+    }
+    void set_file_info(std::string info) {
+        std::lock_guard<std::mutex> lock(options_mutex_);
+        file_info_ = std::move(info);
+        request_refresh();
+    }
+    void set_file_progress(std::uintmax_t completed_bytes, std::uintmax_t total_bytes) {
+        if (completed_bytes > total_bytes)
+            throw std::invalid_argument("Completed file bytes cannot exceed total bytes");
+        const double elapsed = std::max(0.001, std::chrono::duration<double>(
+            std::chrono::steady_clock::now() - file_started_).count());
+        const double rate = static_cast<double>(completed_bytes) / elapsed;
+        const auto format_size = [](double bytes) {
+            constexpr double unit = 1024.0;
+            double value = std::max(0.0, bytes);
+            const char* suffix = "B";
+            if (value >= unit) { value /= unit; suffix = "KiB"; }
+            if (value >= unit) { value /= unit; suffix = "MiB"; }
+            if (value >= unit) { value /= unit; suffix = "GiB"; }
+            std::ostringstream stream;
+            stream << std::fixed << std::setprecision(value < 10.0 && suffix != std::string_view("B") ? 1 : 0)
+                   << value << ' ' << suffix;
+            return stream.str();
+        };
+        std::ostringstream info;
+        info << format_size(static_cast<double>(completed_bytes)) << " / "
+             << format_size(static_cast<double>(total_bytes))
+             << "  " << format_size(rate) << "/s";
+        set_file_info(info.str());
+    }
 
 private:
     static std::chrono::milliseconds make_interval(double refresh_per_second) {
@@ -187,23 +228,24 @@ private:
         static constexpr std::array<std::string_view, 8> pulse_glyphs{
             "▏", "▎", "▍", "▌", "▋", "▊", "▉", "█"
         };
+        const std::size_t bar_width = bar_width_.load(std::memory_order_relaxed);
         for (const auto& task : snapshot) {
-            output += "\n" + task.description + " ";
+            output += "\n" + aligned_description(task.description) + " ";
             double ratio = 0.0;
             std::size_t filled = 0;
             if (task.total) {
                 ratio = (*task.total == 0.0)
                     ? 1.0 : std::clamp(task.completed / *task.total, 0.0, 1.0);
-                filled = static_cast<std::size_t>(std::round(ratio * static_cast<double>(bar_width_)));
+                filled = static_cast<std::size_t>(std::round(ratio * static_cast<double>(bar_width)));
                 const auto bar_color = progress_color_name(bar_color_.load(std::memory_order_relaxed));
                 output += "[" + std::string(bar_color) + "]" + repeat_utf8("━", filled) + "[/" + std::string(bar_color) + "]";
-                output += "[bright_black]" + repeat_utf8("─", bar_width_ - filled) + "[/bright_black] ";
+                output += "[bright_black]" + repeat_utf8("─", bar_width - filled) + "[/bright_black] ";
             } else {
-                const std::size_t pos = frame % bar_width_;
+                const std::size_t pos = frame % bar_width;
                 output += "[bright_black]" + repeat_utf8("─", pos) + "[/bright_black]";
                 const auto pulse_color = progress_color_name(pulse_color_.load(std::memory_order_relaxed));
                 output += "[bold " + std::string(pulse_color) + "]" + std::string(pulse_glyphs[frame % pulse_glyphs.size()]) + "[/bold " + std::string(pulse_color) + "]";
-                output += "[bright_black]" + repeat_utf8("─", bar_width_ - pos - 1) + "[/bright_black] ";
+                output += "[bright_black]" + repeat_utf8("─", bar_width - pos - 1) + "[/bright_black] ";
             }
 
             if (task.total) {
@@ -215,12 +257,46 @@ private:
                 output += "[bold yellow]working[/bold yellow] ";
                 output += format("({:.0f}/?)", task.completed);
             }
-            const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(
-                std::chrono::steady_clock::now() - task.started).count();
-            output += format("  [dim]{}s[/dim]", elapsed);
+            const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - task.started).count();
+            if (show_elapsed_.load(std::memory_order_relaxed)) output += format("  [dim]{}[/dim]", format_time_value(seconds));
+            if (show_remaining_.load(std::memory_order_relaxed) && task.total && task.completed > 0.0 && task.completed < *task.total) {
+                const double remaining = seconds * (*task.total - task.completed) / task.completed;
+                output += format("  [dim]ETA {}[/dim]", format_time_value(remaining));
+            }
+        }
+        {
+            std::lock_guard<std::mutex> lock(options_mutex_);
+            if (!file_info_.empty()) output += "\n[dim]" + file_info_ + "[/dim]";
         }
         if (snapshot.empty()) output += "\n[dim]No active tasks[/dim]";
         return output;
+    }
+
+    [[nodiscard]] std::string aligned_description(const std::string& value) const {
+        const std::size_t width = description_width_.load(std::memory_order_relaxed);
+        const std::size_t value_width = detail::utf8_width(value);
+        if (width == 0 || value_width >= width) return value;
+        const std::size_t padding = width - value_width;
+        const auto alignment = description_alignment_.load(std::memory_order_relaxed);
+        const std::size_t left = alignment == ProgressAlignment::right ? padding :
+            (alignment == ProgressAlignment::center ? padding / 2 : 0);
+        return std::string(left, ' ') + value + std::string(padding - left, ' ');
+    }
+    [[nodiscard]] std::string format_time_value(double seconds) const {
+        const auto total = static_cast<long long>(std::clamp(seconds, 0.0, 9.0e15));
+        const auto hours = total / 3600;
+        const auto minutes = (total / 60) % 60;
+        const auto secs = total % 60;
+        std::string pattern;
+        { std::lock_guard<std::mutex> lock(options_mutex_); pattern = time_format_; }
+        auto replace = [&pattern](std::string_view key, const std::string& value) {
+            std::size_t pos = 0;
+            while ((pos = pattern.find(key, pos)) != std::string::npos) { pattern.replace(pos, key.size(), value); pos += value.size(); }
+        };
+        replace("{h}", std::to_string(hours));
+        replace("{m}", minutes < 10 ? "0" + std::to_string(minutes) : std::to_string(minutes));
+        replace("{s}", secs < 10 ? "0" + std::to_string(secs) : std::to_string(secs));
+        return pattern;
     }
 
     void request_refresh() {
@@ -254,9 +330,17 @@ private:
     }
 
     Console* console_;
-    std::size_t bar_width_;
+    std::atomic<std::size_t> bar_width_;
     std::atomic<Color> bar_color_{Color::green};
     std::atomic<Color> pulse_color_{Color::cyan};
+    std::atomic<std::size_t> description_width_{0};
+    std::atomic<ProgressAlignment> description_alignment_{ProgressAlignment::left};
+    std::atomic<bool> show_elapsed_{true};
+    std::atomic<bool> show_remaining_{true};
+    mutable std::mutex options_mutex_;
+    std::string time_format_{"{h}:{m}:{s}"};
+    std::string file_info_;
+    const std::chrono::steady_clock::time_point file_started_{std::chrono::steady_clock::now()};
     bool auto_refresh_;
     std::chrono::milliseconds refresh_interval_;
     mutable std::mutex tasks_mutex_;

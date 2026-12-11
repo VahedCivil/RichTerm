@@ -1,57 +1,55 @@
 #include <richterm/richterm.hpp>
 
-#include <iostream>
 #include <chrono>
-#include <sstream>
 #include <thread>
 
 int main() {
     using namespace richterm;
-
     Console console;
-    console.print("[bold cyan]RichTerm[/bold cyan] — terminal output for modern C++");
-    console.print("BBCode-style markup: [bold cyan]Will[/bold cyan] [u]is[/u] [i]a way[/i].");
+    console.SetTheme(Theme::OneDarkPro());
+    console.rule("RichTerm 0.4.0 — Live terminal showcase");
+    console.print("[bold cyan]Modern C++20 terminal UI[/]  [dim]One header-only library[/]");
+    console.print("[b g]SUCCESS[/]  [y]WARNING[/]  [bold red]ERROR[/]  [i bl]information[/]");
+    console.print("[u]Nested styles[/]: [bold]bold [i]and italic[/] bold[/], [white on bl] background [/]");
 
-    console.print("Formatting: integer={:08d}, hex={:#010x}, grouped={:,}, pi={:.12f}",
-                   314, 48879, 123456789, 3.141592653589793);
-    console.print("Alignment: |{:<12}| |{:^12}| |{:>12}|", "left", "center", "right");
+    Table table("Release overview");
+    table.add_column("Component", Alignment::left)
+         .add_column("State", Alignment::center)
+         .add_column("Version", Alignment::right)
+         .add_row("Console / Themes", "[green]READY[/]", "0.4.0")
+         .add_row("BBCode / Formatting", "[green]READY[/]", "C++20")
+         .add_row("Progress / Status", "[green]LIVE[/]", "multi-task")
+         .set_caption("Styled output with aligned columns");
+    console.print(table);
 
-    console.print("{}Colorma-style tokens{} can change colors inside a format string.",
-                   Color::bright_green, Style::reset);
-    console.print("Combined style: {}warning{} and background {} pass {}.",
-                   Style::bold + Color::bright_yellow,
-                   Style::reset,
-                   Color::black + on(Color::bright_green) + Style::bold,
-                   Style::reset);
+    Panel panel("Custom themes, markup aliases, date/time formatting, tables and live progress.", "What is included");
+    panel.set_width(72).set_border_style("cyan").set_padding(1);
+    console.print(panel);
+    const auto now = std::chrono::system_clock::now();
+    console.print("[dim]Local system date:[/] [yellow]{}[/]  [dim]time:[/] [cyan]{}[/]",
+                  format_date(now), format_time(now));
 
-    Table table("Build summary");
-    table.add_column("Target", Alignment::left)
-         .add_column("Status", Alignment::center)
-         .add_column("Time (s)", Alignment::right)
-         .add_row("RichTerm", "[bold green]PASS[/bold green]", 0.042)
-         .add_row("Colorma compatibility", "[green]PASS[/green]", 0.018)
-         .add_row("Install package", "[yellow]READY[/yellow]", 0.011)
-         .set_caption("Example table with aligned numeric data");
-    console.print(table.render());
-
-    Progress progress(console, 28, true, 15.0);
-    const auto compile = progress.add_task("Compile targets", 100.0, 0.0);
-    const auto tests = progress.add_task("Run tests", 12.0, 0.0);
+    Progress progress(console, 30, true, 15.0);
+    progress.set_description_width(19);
+    progress.set_description_alignment(ProgressAlignment::right);
+    progress.set_time_format("{m}:{s}");
+    const auto download = progress.add_task("Download assets", 100.0);
+    const auto compile = progress.add_task("Compile modules", 80.0);
+    const auto scan = progress.add_task("Scan files", std::nullopt);
     progress.start();
     for (int step = 1; step <= 100; ++step) {
-        progress.update(compile, static_cast<double>(step));
-        if (step % 8 == 0 && step <= 96) progress.advance(tests, 1.0);
-        std::this_thread::sleep_for(std::chrono::milliseconds{22});
+        progress.update(download, static_cast<double>(step));
+        if (step <= 80) progress.update(compile, static_cast<double>(step));
+        if (step % 4 == 0) progress.advance(scan, 4.0);
+        std::this_thread::sleep_for(std::chrono::milliseconds{18});
     }
-    progress.update(tests, 12.0);
     progress.stop();
 
-    Status status(console, "Preparing release package", 12.0);
+    Status status(console, "Finalizing showcase", 12.0);
     status.start();
-    std::this_thread::sleep_for(std::chrono::milliseconds{650});
-    status.update("Checking CMake install layout");
-    std::this_thread::sleep_for(std::chrono::milliseconds{650});
-    status.stop("Release package ready");
-
-    return 0;
+    std::this_thread::sleep_for(std::chrono::milliseconds{450});
+    status.update("All demonstration tasks completed");
+    std::this_thread::sleep_for(std::chrono::milliseconds{350});
+    status.stop("Showcase completed — thank you!");
+    console.rule("End of showcase");
 }

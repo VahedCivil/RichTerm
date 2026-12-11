@@ -1,36 +1,36 @@
-# RichTerm 0.3.0 — Build and regression report
+# RichTerm 0.4.0 — Build and regression report
 
-## Implemented changes
+## Implemented in this source package
 
-- Added short BBCode closing tags (`[/]`) and literal markup escaping through `Console::escape_markup()`.
-- Added UTF-8 decoding and terminal-cell width estimation for common combining marks, East Asian wide characters, regional-indicator flags and emoji ZWJ sequences.
-- Added optional table maximum width, cell wrapping, and independently configurable row-separator styling.
-- Added the `Panel` renderable with title, width, padding, alignment and style controls.
-- Added `std::chrono` date/time and duration formatting helpers.
-- Added configurable determinate Progress bar and indeterminate pulse colors.
-- Added `Console::pause()` overloads and TTY-only `Console::clear()`.
-- Added standalone feature examples, screenshot/GIF destination directories, updated API/architecture documentation, and version metadata for 0.3.0.
+- Added `Console::SetColor()` and `Console::SetTheme()` with OneDarkPro, MaterialDesignDark and MaterialDesignLight presets plus user-defined theme role styles.
+- Added unambiguous BBCode aliases (`b` = bold, `bl` = blue, `k` = black, plus basic color/style aliases).
+- Extended Progress with configurable description width/alignment, elapsed/remaining time visibility, `{h}`/`{m}`/`{s}` time formatting, custom file information and average file transfer speed.
+- Changed live single-line rendering to write the replacement before erasing trailing characters rather than clearing the whole line before every update.
+- Reworked the standalone examples and added a comprehensive multi-feature showcase.
+- Added GIF/screenshot directories and updated English/Farsi documentation, API reference, changelog and version metadata.
 
-## Validation results
+## Validation performed in this environment
 
 | Validation | Result |
 |---|---|
-| GCC 14.2, Release, examples and tests, `-Werror` | PASS |
-| Clang 17, Release, examples and tests, `-Werror` | PASS |
-| CTest regression suite | PASS (1/1) on both compilers |
-| AddressSanitizer + UndefinedBehaviorSanitizer, GCC 14.2 | PASS |
-| CMake install + separate `find_package(RichTerm)` consumer | PASS |
-| Independent compilation of all public headers | PASS |
-| Final source ZIP extracted, built with GCC `-Werror`, and tested | PASS |
-| Windows/MSVC and macOS builds | Not run in this environment |
-| Interactive Windows terminal visual inspection | Not run |
+| GCC 14.2 Debug build, all examples and tests | PASS |
+| GCC 14.2 Release build with `-Werror` | PASS |
+| Clang 17 Release build with `-Werror` | PASS |
+| CTest regression suite (GCC Debug/Release, Clang Release, ASan/UBSan) | PASS (1/1 each) |
+| AddressSanitizer + UndefinedBehaviorSanitizer build and CTest | PASS (1/1) |
+| Smoke-run of all nine example executables with redirected output | PASS |
+| Final ZIP extracted and rebuilt with GCC Release + `-Werror`, then CTest | PASS (1/1) |
+| CMake install and separate `find_package(RichTerm 0.4.0)` consumer build | PASS |
+| Windows/MSVC and macOS builds | Not run |
+| Interactive terminal visual inspection | Not run |
 
-The local build/test results above were run against the extracted 0.3.0 working tree. The GitHub Actions workflow remains responsible for the Windows/macOS CI matrix after publication.
+The tests and examples were built locally from the extracted source tree. No GitHub Actions run or remote repository update was performed.
 
-## Known limitations
+## Known limitations and items requiring manual validation
 
-- Unicode width support uses compact internal ranges and grapheme grouping for common cases; it is not a complete generated Unicode East Asian Width implementation and may differ from terminal-specific emoji rendering.
-- Table wrapping is opt-in through `Table::set_max_width()`.
-- Date/time formatting uses the process local time zone; no arbitrary time-zone database integration is included.
-- `Console::clear()` intentionally does nothing for redirected streams.
-- Windows UTF-8/VT code is present but still requires real Windows/MSVC and terminal verification.
+- Console serializes individual writes, but Progress's multi-line cursor region and Status's single-line cursor region are not multiplexed into one coordinated live layout. Do not run both live renderers concurrently on the same terminal until a shared live-layout manager is implemented.
+- Theme semantic roles are exposed for application code to apply. Arbitrary text is not automatically classified into numbers, dates, arrays, times or programming-language tokens.
+- File transfer speed is an average measured since the Progress object was constructed, not a smoothed instantaneous rate.
+- Unicode width support handles common combining marks, East Asian wide characters and emoji sequences, but is not a complete generated Unicode grapheme implementation.
+- Windows UTF-8/VT code requires real Windows/MSVC and terminal verification.
+- No GIF is included: capture the showcase on the target terminal and save it as `docs/gifs/richterm-showcase.gif`.
