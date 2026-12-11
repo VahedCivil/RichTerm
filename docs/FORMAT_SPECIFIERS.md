@@ -39,3 +39,14 @@ richterm::format("|{:^8s}|", "C++");                   // |  C++   |
 ```
 
 `{{` and `}}` produce literal braces. String precision counts bytes. Width calculations for formatting count bytes as well; terminal display width for multibyte glyphs is not fully implemented.
+
+
+## Limits and behavior
+
+- Replacement fields are automatic (`{}` or `{:spec}`) and consume arguments left-to-right. Positional and named fields are not supported.
+- Width is limited to 1,000,000 and precision to 100,000; larger values throw `format_error`.
+- String precision and width are measured in bytes, not Unicode grapheme clusters or terminal display cells.
+- Integer precision is not supported. Floating-point default precision is 6.
+- `#` enables alternate integer prefixes and `showpoint` for floating-point values.
+- `{{` and `}}` produce literal braces. Invalid braces, incompatible types, missing arguments and extra arguments throw `richterm::format_error`.
+- This is a supported subset, not full Python `str.format`, `std::format`, or `{fmt}` compatibility.

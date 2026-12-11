@@ -60,7 +60,7 @@ struct ProgressTask {
 class Progress {
 public:
     explicit Progress(Console& console, std::size_t bar_width = 24,
-                      bool auto_refresh = true, double refresh_per_second = 12.0)
+                      bool auto_refresh = true, double refresh_per_second = 6.0)
         : console_(&console),
           bar_width_(std::max<std::size_t>(4, bar_width)),
           auto_refresh_(auto_refresh),

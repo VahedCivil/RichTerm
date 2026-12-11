@@ -1,8 +1,19 @@
 # Changelog
 
+## 0.5.0 — Markup fixes, layout helpers and documentation
+
+- Fixed BBCode state handling when markup tags surround automatic format fields; regression tests cover date, integer and percentage output.
+- Reduced default Progress refresh to 6 FPS and Status refresh to 5 FPS.
+- Removed Theme presets and `Console::SetTheme()`; retained direct colors, `SetColor()`, BBCode and explicit style tokens.
+- Added `Tree`, `Columns`, `Layout` and severity-filtered timestamped `Logger` APIs with examples.
+- Added Live Rendering and Rich-inspired examples guides.
+- Added README language navigation and localized landing pages for Persian, Sorani Kurdish, Kurmanji Kurdish, German, Simplified Chinese, Japanese and Russian.
+- Expanded the format string reference and guarded width/precision parsing against integer overflow.
+- Added regression coverage for the new helpers and logging severity filtering.
+
 ## 0.4.0 — Progress customization, themes and smoother live status
 
-- Added `Console::SetColor()` and `Console::SetTheme()` with OneDarkPro, MaterialDesignDark and MaterialDesignLight presets and customizable semantic role styles.
+- Retained direct console colors and markup; theme presets are not part of 0.5.0.
 - Added unambiguous BBCode aliases: `b` for bold, `bl` for blue and single-letter aliases for other basic colors/styles.
 - Added Progress description width/alignment, elapsed/remaining time controls, custom time tokens, file size and average transfer speed display.
 - Changed live single-line updates to draw first and erase only trailing characters, avoiding a full-line clear before each Status frame.

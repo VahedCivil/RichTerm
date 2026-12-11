@@ -48,8 +48,11 @@ inline FormatSpec parse_spec(std::string_view spec) {
     if (i < spec.size() && spec[i] == '#') { out.alternate = true; ++i; }
     if (i < spec.size() && spec[i] == '0') { out.zero = true; ++i; }
     while (i < spec.size() && spec[i] >= '0' && spec[i] <= '9') {
-        if (out.width > 100000) throw format_error("Format width exceeds 1,000,000");
-        out.width = out.width * 10 + (spec[i++] - '0');
+        const int digit = spec[i] - '0';
+        if (out.width > (1000000 - digit) / 10)
+            throw format_error("Format width exceeds 1,000,000");
+        out.width = out.width * 10 + digit;
+        ++i;
     }
     if (i < spec.size() && (spec[i] == ',' || spec[i] == '_')) out.grouping = spec[i++];
     if (i < spec.size() && spec[i] == '.') {
@@ -57,8 +60,11 @@ inline FormatSpec parse_spec(std::string_view spec) {
         if (i == spec.size() || spec[i] < '0' || spec[i] > '9') throw format_error("Precision requires decimal digits");
         out.precision = 0;
         while (i < spec.size() && spec[i] >= '0' && spec[i] <= '9') {
-            if (out.precision > 10000) throw format_error("Format precision exceeds 100,000");
-            out.precision = out.precision * 10 + (spec[i++] - '0');
+            const int digit = spec[i] - '0';
+            if (out.precision > (100000 - digit) / 10)
+                throw format_error("Format precision exceeds 100,000");
+            out.precision = out.precision * 10 + digit;
+            ++i;
         }
     }
     if (i < spec.size()) out.type = spec[i++];
@@ -70,24 +76,24 @@ inline FormatSpec parse_spec(std::string_view spec) {
 }
 
 inline std::string apply_width(std::string value, const FormatSpec& spec, bool numeric = false) {
-    if (static_cast<int>(value.size()) >= spec.width) return value;
-    const int count = spec.width - static_cast<int>(value.size());
-    char align = spec.align ? spec.align : (numeric ? '>' : '<');
+    const auto requested_width = static_cast<std::size_t>(spec.width);
+    if (value.size() >= requested_width) return value;
+    const std::size_t count = requested_width - value.size();
+    const char align = spec.align ? spec.align : (numeric ? '>' : '<');
     if (align == '=') {
         std::size_t prefix = 0;
         if (!value.empty() && (value[0] == '+' || value[0] == '-' || value[0] == ' ')) prefix = 1;
         if (value.compare(prefix, 2, "0x") == 0 || value.compare(prefix, 2, "0X") == 0 ||
             value.compare(prefix, 2, "0b") == 0 || value.compare(prefix, 2, "0B") == 0 ||
             value.compare(prefix, 2, "0o") == 0) prefix += 2;
-        return value.substr(0, prefix) + std::string(static_cast<std::size_t>(count), spec.fill) + value.substr(prefix);
+        return value.substr(0, prefix) + std::string(count, spec.fill) + value.substr(prefix);
     }
-    if (align == '<') return value + std::string(static_cast<std::size_t>(count), spec.fill);
+    if (align == '<') return value + std::string(count, spec.fill);
     if (align == '^') {
-        const int left = count / 2;
-        return std::string(static_cast<std::size_t>(left), spec.fill) + value +
-               std::string(static_cast<std::size_t>(count - left), spec.fill);
+        const std::size_t left = count / 2;
+        return std::string(left, spec.fill) + value + std::string(count - left, spec.fill);
     }
-    return std::string(static_cast<std::size_t>(count), spec.fill) + value;
+    return std::string(count, spec.fill) + value;
 }
 
 inline std::string add_grouping(std::string value, char separator = ',') {
@@ -117,7 +123,7 @@ std::string format_value(const T& value, const FormatSpec& spec) {
     if constexpr (std::is_same_v<U, std::string> || std::is_same_v<U, std::string_view>) {
         if (spec.type != '\0' && spec.type != 's') throw format_error("String used with non-string format type");
         std::string result(value);
-        if (spec.precision >= 0 && static_cast<int>(result.size()) > spec.precision) result.resize(static_cast<std::size_t>(spec.precision));
+        if (spec.precision >= 0 && result.size() > static_cast<std::size_t>(spec.precision)) result.resize(static_cast<std::size_t>(spec.precision));
         return apply_width(std::move(result), spec, false);
     } else if constexpr (std::is_same_v<U, const char*> || std::is_same_v<U, char*>) {
         if (value == nullptr) throw format_error("Null C-string argument");

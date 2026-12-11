@@ -1,5 +1,7 @@
 # RichTerm
 
+**Languages:** [English](README.md) · [فارسی](docs/translations/README.fa.md) · [کوردی (سۆرانی)](docs/translations/README.ckb.md) · [Kurdî (Kurmancî)](docs/translations/README.kmr.md) · [Deutsch](docs/translations/README.de.md) · [简体中文](docs/translations/README.zh-CN.md) · [日本語](docs/translations/README.ja.md) · [Русский](docs/translations/README.ru.md)
+
 [![C++20](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
 [![CMake](https://img.shields.io/badge/build-CMake-064F8C.svg)](https://cmake.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -18,20 +20,22 @@ It is an independently implemented C++ library inspired by the user experience o
 - **BBCode-style markup** — nested tags such as `[bold cyan]...[/bold cyan]`, `[u]...[/u]`, `[i]...[/i]`, color names, and `on` background colors.
 - **Colorma-style tokens** — 16 standard/bright foreground colors, 16 backgrounds, bold, dim, italic, underline, reverse, strike, reset, and automatic/always/never color modes.
 - **Tables** — Unicode box drawing, terminal-cell-aware width measurement for common Unicode ranges, aligned columns, optional wrapping with a maximum width, header/caption/title, and independently styled borders and row separators.
+- **Tree, Columns and Layout** — lightweight tree rendering, multi-column text and row-oriented layouts.
+- **Logging** — timestamped log records with trace/debug/info/warning/error/critical levels and configurable threshold.
 - **Panels** — titled bordered content blocks with configurable width, padding, alignment, and styles.
 - **Date and time** — `std::chrono`-based date/time formatting and human-readable duration formatting.
 - **Progress** — multiple tasks, determinate bars, indeterminate pulse animation, configurable description columns/alignment, elapsed/remaining time, custom time format, file size and average transfer speed.
 - **Status** — animated Unicode spinner with in-place line updates designed to reduce visible clearing/flicker, and readable log output when redirected.
-- **Console colors and themes** — `SetColor()` for default foreground/background, and `SetTheme()` with OneDarkPro, MaterialDesignDark and MaterialDesignLight presets or user-defined `Theme` values.
+- **Console colors** — `SetColor()` for default foreground/background, direct color/style tokens, and BBCode markup.
 - **BBCode aliases** — `[b]`, `[i]`, `[u]`, `[r]`, `[g]`, `[y]`, `[bl]`, `[k]` and other unambiguous aliases; `[b]` means bold and `[bl]` means blue.
 - **CMake package** — exported `RichTerm::RichTerm` target and installable headers.
 - **No third-party dependencies** — header-only implementation using the C++ standard library.
 
 ## Scope and compatibility
 
-RichTerm intentionally implements a focused subset of Rich's terminal-facing features. The first version focuses on the Console, formatting and styling, tables, progress, and status workflows requested for this project.
+RichTerm intentionally implements a focused subset of Rich's terminal-facing features, including Console, formatting, markup, tables, tree rendering, columns, layouts, logging, progress and status workflows.
 
-The theme role map provides semantic styles to applications; RichTerm does not yet perform automatic language-aware syntax or data-type detection on arbitrary prose. The following Rich features are **not included** in this release: Markdown rendering, Pygments syntax highlighting, tracebacks, full-screen live layouts, Jupyter integration, SVG/HTML export, emoji substitution, automatic layout/renderable protocols, and Rich's full theme/highlighter ecosystem. Progress and Status implement focused live terminal animations, not the complete Rich Live subsystem. These features would need additional subsystems or dependencies and are outside the current tested scope.
+The following Rich features are **not included** in this release: Markdown rendering, Pygments syntax highlighting, tracebacks, full-screen live layouts, Jupyter integration, SVG/HTML export, emoji substitution, automatic layout/renderable protocols, and Rich's full theme/highlighter ecosystem. Progress and Status implement focused live terminal animations, not the complete Rich Live subsystem. These features would need additional subsystems or dependencies and are outside the current tested scope.
 
 The format engine follows a practical subset of Python's format mini-language and familiar C++ formatting conventions. It is not a full implementation of Python `str.format`, `std::format`, or the `{fmt}` library. Positional/named fields, locale-aware `n`, and custom formatter specializations are not implemented. Date/time presentation is provided separately by the `datetime.hpp` helpers.
 
@@ -186,6 +190,30 @@ Format specification grammar:
 
 Escaped braces are written as `{{` and `}}`. Invalid fields, unsupported types, missing arguments, extra arguments, null C strings, and malformed format specifications throw `richterm::format_error` before Console writes the formatted result. String precision counts bytes, not Unicode grapheme clusters.
 
+### Format string reference
+
+RichTerm implements this documented subset of the Python-style format mini-language:
+
+```text
+[[fill]align][sign][#][0][width][grouping][.precision][type]
+```
+
+| Feature | Syntax | Example |
+|---|---|---|
+| Alignment | `<`, `>`, `^`, `=` | `{:^10}` |
+| Fill | one fill character before alignment | `{:*>8}` |
+| Sign | `+`, `-`, space | `{:+d}` |
+| Alternate integer prefix | `#` | `{:#x}`, `{:#b}`, `{:#o}` |
+| Zero padding | `0` | `{:08d}` |
+| Width | decimal integer | `{:10}` |
+| Grouping | `,` or `_` | `{:,}`, `{:_}` |
+| Precision | `.N` | `{:.3f}`, `{:.4s}` |
+| Integer | `d`, `x`, `X`, `o`, `b`, `B`, `c` | `{:#08x}` |
+| Floating point | `f`, `F`, `e`, `E`, `g`, `G`, `a`, `A`, `%` | `{:.2%}` |
+| String | `s` | `{:>12s}` |
+
+`{{` and `}}` emit literal braces. Fields are automatic and consume arguments from left to right; positional and named fields are not supported. Width and string precision count bytes, not terminal display cells or Unicode grapheme clusters. Width is limited to 1,000,000 and precision to 100,000. Invalid specifications and argument-count/type mismatches throw `richterm::format_error`. See [`docs/FORMAT_SPECIFIERS.md`](docs/FORMAT_SPECIFIERS.md) for the complete reference and examples.
+
 ## Colors and styles
 
 ```cpp
@@ -256,24 +284,16 @@ console.clear();     // clears an interactive terminal; no-op for redirected str
 
 `pause()` also accepts a `std::chrono::duration`. Negative or non-finite floating-point delays are rejected. `clear()` emits terminal control sequences only when the configured stream is an interactive terminal.
 
-## Console colors and themes
+## Console colors
 
 ```cpp
 richterm::Console console;
 console.SetColor(richterm::Color::bright_white, richterm::Color::black);
-console.SetTheme(richterm::Theme::OneDarkPro());
-// Other presets: MaterialDesignDark() and MaterialDesignLight().
-
-richterm::Theme custom;
-custom.name = "MyTheme";
-custom.default_style.foreground = richterm::Color::cyan;
-richterm::StyleState number_style;
-number_style.foreground = richterm::Color::yellow;
-custom.roles.push_back({"number", number_style});
-console.SetTheme(custom);
+console.print("[bold cyan]Important[/] [yellow]warning[/]");
+console.print("{}colored with a token{}", richterm::Color::green, richterm::Style::reset);
 ```
 
-Theme roles can be queried with `theme.find_role("number")` and applied by application code. `SetColor()` sets the default style for untagged output; explicit BBCode tags continue to override it. Semantic roles are not yet automatically inferred from arbitrary text (for example, dates, arrays or numbers).
+`SetColor()` controls the default foreground/background. Explicit BBCode tags and formatting tokens can override it. Theme presets and semantic theme roles are intentionally not part of 0.5.0.
 
 ## BBCode aliases
 
@@ -281,7 +301,7 @@ Theme roles can be queried with `theme.find_role("number")` and applied by appli
 
 ## Showcase preview
 
-![RichTerm 0.4.0 showcase](docs/gifs/richterm-showcase.gif)
+![RichTerm 0.5.0 showcase](docs/gifs/richterm-showcase.gif)
 
 ## Full showcase and recording
 
@@ -289,7 +309,7 @@ Build and run `richterm_showcase` from the build directory. It demonstrates mark
 
 - Put screenshots in `docs/screenshots/`.
 - Put the recording at `docs/gifs/richterm-showcase.gif`.
-- Embed it in this README with `![RichTerm 0.4.0 showcase](docs/gifs/richterm-showcase.gif)`.
+- Embed it in this README with `![RichTerm 0.5.0 showcase](docs/gifs/richterm-showcase.gif)`.
 
 ## Progress color
 
@@ -303,12 +323,16 @@ progress.set_pulse_color(richterm::Color::bright_cyan);
 
 Each example is a separate source file under `examples/` and can be built/run independently. Store screenshots in `docs/screenshots/` and animated terminal recordings in `docs/gifs/`; each directory contains a short naming guide. Suggested captures include the console, table, and panel examples, plus progress/status animations.
 
+## Live rendering
+
+See [Live Rendering guide](docs/LIVE_RENDERING.md) for terminal detection, refresh rates, lifecycle rules and redirected-output behavior. Selected Python Rich-inspired C++ examples are listed in [Rich-inspired examples](docs/RICH_INSPIRED_EXAMPLES.md).
+
 ## Progress and status
 
 On an interactive terminal, Progress redraws its frame in place and Status runs an animated spinner. Both use a small owned worker thread; `stop()` joins it. When output is redirected to a file, pipe, IDE output pane, or CI log, cursor animation is disabled. Progress writes an initial and final snapshot (and additional snapshots when `refresh()` is called), while Status writes ordinary log lines.
 
 ```cpp
-richterm::Progress progress(console, 28, true, 12.0); // width, auto-refresh, refresh FPS
+richterm::Progress progress(console, 28, true, 6.0); // width, auto-refresh, refresh FPS
 const auto download = progress.add_task("Download", 100.0);
 progress.start();
 for (int value = 0; value <= 100; value += 5) {
@@ -317,7 +341,7 @@ for (int value = 0; value <= 100; value += 5) {
 }
 progress.stop();
 
-richterm::Status status(console, "Compiling project", 10.0);
+richterm::Status status(console, "Compiling project", 5.0);
 status.start();
 status.update("Running tests");
 status.stop("All checks passed");
@@ -347,7 +371,8 @@ RichTerm/
 ├── docs/gifs/               # animated demo destination
 ├── tests/                   # CTest regression tests
 ├── cmake/                   # package config template
-├── docs/                    # API and format reference
+├── docs/                    # API, format and live-rendering guides
+│   └── translations/        # localized README files
 └── .github/workflows/        # CI matrix
 ```
 
@@ -362,7 +387,7 @@ Issues, bug reports, documentation fixes, tests, and focused feature contributio
 
 ## License
 
-RichTerm 0.4.0 is released under the MIT License. See [LICENSE](LICENSE).
+RichTerm 0.5.0 is released under the MIT License. See [LICENSE](LICENSE).
 
 ## Search keywords
 

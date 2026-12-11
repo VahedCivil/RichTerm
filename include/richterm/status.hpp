@@ -22,7 +22,7 @@ namespace richterm {
 class Status {
 public:
     explicit Status(Console& console, std::string message,
-                   double refresh_per_second = 10.0)
+                   double refresh_per_second = 5.0)
         : console_(&console), message_(std::move(message)),
           refresh_interval_(make_interval(refresh_per_second)) {}
 

@@ -73,44 +73,6 @@ struct StyleState {
     bool empty() const noexcept { return !foreground && !background && attributes.empty(); }
 };
 
-// A lightweight console theme. Semantic styles can be consumed by applications,
-// while default_style controls untagged Console output.
-struct Theme {
-    std::string name{"Default"};
-    StyleState default_style{};
-    std::vector<std::pair<std::string, StyleState>> roles;
-
-    [[nodiscard]] static Theme OneDarkPro() {
-        Theme theme; theme.name = "OneDarkPro";
-        theme.default_style.foreground = Color::bright_white;
-        theme.roles = {{"keyword", StyleState{Color::magenta, std::nullopt, {Style::bold}}},
-                       {"string", StyleState{Color::green, std::nullopt, {}}},
-                       {"number", StyleState{Color::yellow, std::nullopt, {}}},
-                       {"date", StyleState{Color::cyan, std::nullopt, {}}}};
-        return theme;
-    }
-    [[nodiscard]] static Theme MaterialDesignDark() {
-        Theme theme; theme.name = "MaterialDesignDark";
-        theme.default_style.foreground = Color::bright_white;
-        theme.default_style.background = Color::black;
-        theme.roles = {{"keyword", StyleState{Color::bright_blue, std::nullopt, {Style::bold}}},
-                       {"string", StyleState{Color::bright_green, std::nullopt, {}}},
-                       {"number", StyleState{Color::bright_yellow, std::nullopt, {}}}};
-        return theme;
-    }
-    [[nodiscard]] static Theme MaterialDesignLight() {
-        Theme theme; theme.name = "MaterialDesignLight";
-        theme.default_style.foreground = Color::black;
-        theme.roles = {{"keyword", StyleState{Color::blue, std::nullopt, {Style::bold}}},
-                       {"string", StyleState{Color::green, std::nullopt, {}}},
-                       {"number", StyleState{Color::magenta, std::nullopt, {}}}};
-        return theme;
-    }
-    [[nodiscard]] const StyleState* find_role(std::string_view role) const noexcept {
-        for (const auto& entry : roles) if (entry.first == role) return &entry.second;
-        return nullptr;
-    }
-};
 
 namespace detail {
 inline constexpr std::array<int, 17> foreground_codes{

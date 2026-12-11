@@ -165,10 +165,7 @@ public:
     void SetColor(Color foreground, std::optional<Color> background = std::nullopt) noexcept {
         default_style_.foreground = foreground;
         default_style_.background = background;
-        theme_.default_style = default_style_;
     }
-    void SetTheme(const Theme& theme) { default_style_ = theme.default_style; theme_ = theme; }
-    [[nodiscard]] const Theme& theme() const noexcept { return theme_; }
     void set_default_style(StyleState style) { default_style_ = std::move(style); }
     [[nodiscard]] const StyleState& default_style() const noexcept { return default_style_; }
     void set_color_mode(ColorMode mode) noexcept { options_.color = mode; }
@@ -350,7 +347,15 @@ public:
     void print(std::string_view format_string, Args&&... args) {
         const auto segments = format_segments(format_string, std::forward<Args>(args)...);
         std::string rendered;
-        for (const auto& segment : segments) rendered += render_markup(segment.text, segment.style);
+        const bool has_explicit_styles = std::any_of(segments.begin(), segments.end(),
+            [](const detail::FormatSegment& segment) { return !segment.style.empty(); });
+        if (!has_explicit_styles) {
+            std::string combined;
+            for (const auto& segment : segments) combined += segment.text;
+            rendered = render_markup(combined);
+        } else {
+            for (const auto& segment : segments) rendered += render_markup(segment.text, segment.style);
+        }
         std::lock_guard<std::mutex> lock(output_mutex_);
         stream_->write(rendered.data(), static_cast<std::streamsize>(rendered.size()));
         *stream_ << '\n';
@@ -361,7 +366,15 @@ public:
     void write(std::string_view format_string, Args&&... args) {
         const auto segments = format_segments(format_string, std::forward<Args>(args)...);
         std::string rendered;
-        for (const auto& segment : segments) rendered += render_markup(segment.text, segment.style);
+        const bool has_explicit_styles = std::any_of(segments.begin(), segments.end(),
+            [](const detail::FormatSegment& segment) { return !segment.style.empty(); });
+        if (!has_explicit_styles) {
+            std::string combined;
+            for (const auto& segment : segments) combined += segment.text;
+            rendered = render_markup(combined);
+        } else {
+            for (const auto& segment : segments) rendered += render_markup(segment.text, segment.style);
+        }
         std::lock_guard<std::mutex> lock(output_mutex_);
         stream_->write(rendered.data(), static_cast<std::streamsize>(rendered.size()));
         stream_->flush();
@@ -390,7 +403,6 @@ private:
     std::ostream* stream_;
     ConsoleOptions options_;
     StyleState default_style_{};
-    Theme theme_{};
     mutable std::mutex output_mutex_;
 };
 

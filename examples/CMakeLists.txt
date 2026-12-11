@@ -8,6 +8,9 @@ set(RICHTERM_EXAMPLES
     datetime
     progress
     status
+    tree
+    columns_layout
+    logging
 )
 
 foreach(example IN LISTS RICHTERM_EXAMPLES)

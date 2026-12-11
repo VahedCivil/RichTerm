@@ -1,4 +1,4 @@
-# API Reference (0.4.0)
+# API Reference (0.5.0)
 
 ## Headers
 
@@ -8,6 +8,10 @@
 | `<richterm/format.hpp>` | `format`, `format_error`, `format_segments` |
 | `<richterm/style.hpp>` | `Color`, `Style`, `ColorMode`, `TextStyle`, `on`, `colorize` |
 | `<richterm/table.hpp>` | `Table`, `TableColumn`, `Alignment` |
+| `<richterm/tree.hpp>` | `Tree` |
+| `<richterm/columns.hpp>` | `Columns` |
+| `<richterm/layout.hpp>` | `Layout` |
+| `<richterm/logging.hpp>` | `Logger`, `LogLevel` |
 | `<richterm/panel.hpp>` | `Panel` |
 | `<richterm/datetime.hpp>` | `format_datetime`, `format_date`, `format_time`, `format_duration` |
 | `<richterm/unicode.hpp>` | UTF-8 and terminal-cell width helpers (implementation support) |
@@ -28,7 +32,6 @@
 - `is_terminal()` and `supports_live_output()` expose terminal detection.
 - `render_markup(text, base_style)` returns rendered text without adding a newline.
 - `SetColor(foreground, background)` sets the default style for untagged output.
-- `SetTheme(theme)` applies a built-in or user-defined `Theme`; presets are `OneDarkPro()`, `MaterialDesignDark()` and `MaterialDesignLight()`. Semantic roles are available through `theme.find_role(name)`.
 
 On Windows, a real console output handle is initialized for UTF-8 and Virtual Terminal processing. CMake consumers using MSVC inherit `/utf-8`. This fixes box-drawing and spinner glyphs when the active terminal font supports them.
 
@@ -43,7 +46,7 @@ On Windows, a real console output handle is initialized for UTF-8 and Virtual Te
 ## Progress
 
 ```cpp
-richterm::Progress progress(console, 28, true, 12.0); // bar width, auto refresh, FPS
+richterm::Progress progress(console, 28, true, 6.0); // bar width, auto refresh, FPS
 auto task = progress.add_task("Compile", 100.0);
 progress.start();
 progress.update(task, 30.0);
@@ -55,18 +58,18 @@ On a recognized terminal, `start()` launches a small refresh thread and redraws 
 
 Use `set_bar_width()` and `set_description_width()` and `set_description_alignment()` to configure the description column. `set_show_elapsed()` and `set_show_remaining()` control timing columns. `set_time_format()` accepts `{h}`, `{m}` and `{s}` tokens. `set_file_progress(completed_bytes, total_bytes)` adds file sizes and average transfer speed; `set_file_info()` sets a custom information line. The average speed is measured from Progress construction time.
 
-The refresh rate must be finite and within `(0, 1000]` frames per second. Totals and completion values must be finite and non-negative. A zero total is displayed as complete.
+The default refresh rate is 6 FPS; custom rates must be finite and within `(0, 1000]` frames per second. Totals and completion values must be finite and non-negative. A zero total is displayed as complete.
 
 ## Status
 
 ```cpp
-richterm::Status status(console, "Compiling", 10.0);
+richterm::Status status(console, "Compiling", 5.0);
 status.start();
 status.update("Running tests");
 status.stop("All checks passed");
 ```
 
-Status displays an animated Unicode spinner on interactive terminals. Single-line refreshes now write the new frame before erasing trailing characters rather than clearing the entire line first. On redirected streams it emits ordinary log lines. The refresh rate must be finite and within `(0, 1000]`. Console serializes individual writes, but concurrent multi-line Progress and single-line Status cursor regions are not a fully multiplexed live layout; avoid running both renderers simultaneously on the same terminal until a shared live-layout manager is introduced.
+Status displays an animated Unicode spinner on interactive terminals. Single-line refreshes now write the new frame before erasing trailing characters rather than clearing the entire line first. On redirected streams it emits ordinary log lines. The default refresh rate is 5 FPS; custom rates must be finite and within `(0, 1000]`. Console serializes individual writes, but concurrent multi-line Progress and single-line Status cursor regions are not a fully multiplexed live layout; avoid running both renderers simultaneously on the same terminal until a shared live-layout manager is introduced.
 
 ## Threading and lifetime
 
@@ -112,3 +115,14 @@ Malformed format strings, incompatible types, missing/extra arguments, invalid s
 
 `b` is bold, `i` italic, `u` underline, `r` red, `g` green, `y` yellow, `bl` blue, `k` black, `m` magenta, `c` cyan and `w` white. The `bl` alias is deliberately distinct from `b` (bold) and `k` (black).
 
+
+
+## Tree, Columns and Layout
+
+`Tree::add(label)` adds a child and returns it for nested construction. `Tree::render()` returns a Unicode branch representation. `Columns::add(text)` appends an item; `render(width)` arranges items in a row-major grid with the configured gap. `Layout::add_row(cells)` adds an aligned row of columns and `render()` returns all rows.
+
+## Logging
+
+`Logger logger(console, name)` writes timestamped records. Set the minimum severity with `set_level(LogLevel::debug)`; available methods are `trace`, `debug`, `info`, `warning`, `error`, and `critical`. Logging is serialized per Logger instance.
+
+See [LIVE_RENDERING.md](LIVE_RENDERING.md) for refresh behavior and lifecycle constraints, and [RICH_INSPIRED_EXAMPLES.md](RICH_INSPIRED_EXAMPLES.md) for selected example mappings.

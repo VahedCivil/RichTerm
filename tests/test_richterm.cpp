@@ -39,6 +39,10 @@ int main() {
     require(format("{:X} {:#b}", 255, 10) == "FF 0b1010", "Uppercase hexadecimal or binary format failed");
     require(format("{:b} {:#o}", 10, 8) == "1010 0o10", "Binary or octal formatting failed");
     require(format("{:.1%}", 0.125) == "12.5%", "Percentage format failed");
+    require(format("{:#.3g}", 12.0) == "12.0", "Alternate general floating format failed");
+    require(format("{:.2a}", 1.5).find("0x") == 0, "Hexadecimal floating format failed");
+    require_throws([] { (void)format("{:1000001}", 1); }, "Excessive width must throw without overflow");
+    require_throws([] { (void)format("{:.100001f}", 1.0); }, "Excessive precision must throw without overflow");
     require_throws([] { (void)format("{"); }, "Unmatched opening brace must throw");
     require_throws([] { (void)format("}"); }, "Unmatched closing brace must throw");
     require_throws([] { (void)format("{}", 1, 2); }, "Extra arguments must throw");
@@ -81,17 +85,21 @@ int main() {
     console.print("[b y]short aliases[/]");
     require(sink.str().find("\x1b[33;1mshort aliases\x1b[0m") != std::string::npos,
             "Short bold/yellow markup aliases failed");
+    sink.str({}); sink.clear();
+    console.print("Date: [yellow]{}[/]", "2026-12-12");
+    require(sink.str().find("\x1b[33m2026-12-12\x1b[0m") != std::string::npos &&
+            sink.str().find("[/]") == std::string::npos,
+            "Markup tags spanning format arguments must preserve style state");
+    sink.str({}); sink.clear();
+    console.print("[cyan]{:08d}[/] [green]{:.1%}[/]", 314, 0.875);
+    require(sink.str().find("\x1b[36m00000314\x1b[0m") != std::string::npos &&
+            sink.str().find("\x1b[32m87.5%\x1b[0m") != std::string::npos &&
+            sink.str().find("[/]") == std::string::npos,
+            "Formatted numeric fields must retain surrounding markup");
     console.SetColor(Color::green);
     sink.str({}); sink.clear(); console.print("default color");
     require(sink.str().find("\x1b[32mdefault color\x1b[0m") != std::string::npos,
             "Console default color failed");
-    console.SetTheme(Theme::OneDarkPro());
-    require(console.theme().name == "OneDarkPro" && console.theme().find_role("number") != nullptr,
-            "Built-in theme role lookup failed");
-    console.SetTheme(Theme::MaterialDesignDark());
-    require(console.theme().name == "MaterialDesignDark", "Material design dark theme failed");
-    console.SetTheme(Theme::MaterialDesignLight());
-    require(console.theme().name == "MaterialDesignLight", "Material design light theme failed");
 
     // Colorma-style formatting tokens.
     sink.str({}); sink.clear();
@@ -112,6 +120,39 @@ int main() {
     require(plain.str() == "plain\n", "Automatic mode must not color redirected streams");
     const auto automatic_colorized = colorize("plain", Color::red, ColorMode::automatic);
     require(automatic_colorized == "plain", "Standalone automatic colorize must respect redirected stdout");
+
+    // Tree, Columns, Layout and structured logging.
+    Tree tree("root");
+    tree.add("first");
+    auto& branch = tree.add("branch");
+    branch.add("leaf");
+    require(tree.render() == "root\n├── first\n└── branch\n    └── leaf",
+            "Tree rendering failed");
+    Tree stable_tree("stable");
+    auto& stable_child = stable_tree.add("child");
+    for (int i = 0; i < 32; ++i) stable_tree.add("sibling");
+    stable_child.add("nested");
+    require(stable_tree.render().find("└── nested") != std::string::npos,
+            "Tree child references must remain stable when siblings are appended");
+    Columns columns(2);
+    columns.add("one").add("two").add("three");
+    require(columns.render(20) == "one    two    three",
+            "Columns rendering failed");
+    require_throws([&] { (void)columns.render(0); }, "Zero-width Columns must throw");
+    Layout layout(20, 2);
+    layout.add_row({"Name", "State"}).add_row({"Build", "Ready"});
+    require(layout.render() == "Name       State\nBuild      Ready",
+            "Layout rendering failed");
+    std::ostringstream log_sink;
+    Console log_console(log_sink, ConsoleOptions{ColorMode::never, 80, true});
+    Logger logger(log_console, "tests");
+    logger.set_level(LogLevel::warning);
+    logger.info("hidden");
+    logger.warning("visible");
+    require(log_sink.str().find("visible") != std::string::npos &&
+            log_sink.str().find("hidden") == std::string::npos &&
+            log_sink.str().find("WARN") != std::string::npos,
+            "Logger severity filtering failed");
     const auto forced_colorized = colorize("white", Color::bright_white, Color::red,
                                             {Style::bold, Style::underline}, ColorMode::always);
     require(forced_colorized.find("\x1b[") != std::string::npos &&
