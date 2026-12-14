@@ -11,6 +11,7 @@ set(RICHTERM_EXAMPLES
     tree
     columns_layout
     logging
+    matrix
 )
 
 foreach(example IN LISTS RICHTERM_EXAMPLES)

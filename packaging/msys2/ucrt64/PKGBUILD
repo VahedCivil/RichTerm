@@ -1,0 +1,29 @@
+_realname=richterm
+pkgname="${MINGW_PACKAGE_PREFIX}-${_realname}"
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Header-only C++20 terminal presentation library"
+arch=('any')
+url="https://github.com/VahedCivil/RichTerm"
+license=('MIT')
+depends=()
+makedepends=("${MINGW_PACKAGE_PREFIX}-cmake" "${MINGW_PACKAGE_PREFIX}-gcc")
+source=("${_realname}-${pkgver}.tar.gz")
+sha256sums=('b62552e728fe8af2d042f19f612d33b3e8aa3d56ff26dc1098d223cfecf7ba5e')
+
+build() {
+    cmake -S "${srcdir}/RichTerm-${pkgver}" -B "${srcdir}/build" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="${MINGW_PREFIX}" \
+        -DRICHTERM_BUILD_TESTS=ON \
+        -DRICHTERM_BUILD_EXAMPLES=OFF
+    cmake --build "${srcdir}/build" --parallel
+}
+
+check() {
+    ctest --test-dir "${srcdir}/build" --output-on-failure
+}
+
+package() {
+    DESTDIR="${pkgdir}" cmake --install "${srcdir}/build"
+}

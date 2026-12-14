@@ -154,8 +154,13 @@ public:
         wake_.notify_all();
         if (worker_.joinable()) worker_.join();
         try {
-            if (console_->supports_live_output() && auto_refresh_) draw_live_frame();
-            else console_->print(render()); // Preserve the final state in files, pipes and CI logs.
+            if (console_->supports_live_output() && auto_refresh_) {
+                draw_live_frame();
+                console_->finish_live_frame(previous_line_count_);
+                previous_line_count_ = 0;
+            } else {
+                console_->print(render()); // Preserve the final state in files, pipes and CI logs.
+            }
         } catch (...) {
             // Destructors must not throw.
         }

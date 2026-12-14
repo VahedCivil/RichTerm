@@ -1,4 +1,4 @@
-# RichTerm 0.5.0
+# RichTerm 1.0.0
 
 RichTerm pirtûkxaneyeke serbixwe û header-only ya C++20 ye ji bo çêkirina derketina rengîn a termînalê. Taybetmendî: Console, BBCode, format strings, table, panel, tree, columns, layout, progress, status û logging.
 
@@ -22,3 +22,6 @@ int main() {
 ```
 
 Ji bo API û rêzimana formatkirinê READMEya sereke û pelên `docs/` bixwînin. C++20 û CMake 3.20+ pêwîst in; pêdiviyên derveyî tune ne.
+
+## Guhertinên 1.0.0
+Rengên 24-bit RGB/Hex, Blink, rengkirina rêzikên Tree û nîşandana Matrix-a çargoşe hatine zêdekirin. Ji bo API û rêberiya sazkirinê ya tevahî READMEya Îngilîzî bibînin.

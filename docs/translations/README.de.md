@@ -1,4 +1,4 @@
-# RichTerm 0.5.0
+# RichTerm 1.0.0
 
 RichTerm ist eine eigenständige, header-only C++20-Bibliothek für formatierte und farbige Terminalausgaben. Enthalten sind Console, BBCode-Markup, Formatstrings, Tabellen, Panels, Tree, Columns, Layout, Progress, Status und Logging.
 
@@ -22,3 +22,6 @@ int main() {
 ```
 
 Voraussetzungen: C++20 und CMake 3.20 oder neuer. Es werden keine Drittanbieter-Abhängigkeiten benötigt. Die vollständige API- und Formatreferenz steht in der englischen Hauptdokumentation und unter `docs/`.
+
+## Änderungen in 1.0.0
+Diese Version ergänzt 24-Bit-RGB/Hex-Farben, Blink, farbige Tree-Verbindungen und rechteckige Matrix-Ausgabe. Die vollständige API- und Installationsreferenz ist in der englischen README dokumentiert.

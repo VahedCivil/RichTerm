@@ -5,7 +5,7 @@
 
 int main() {
     richterm::Console console;
-    richterm::Progress progress(console, 28, true, 15.0);
+    richterm::Progress progress(console, 28, true, 8.0);
     progress.set_bar_color(richterm::Color::bright_green);
     progress.set_description_width(16);
     progress.set_description_alignment(richterm::ProgressAlignment::right);
@@ -16,7 +16,7 @@ int main() {
     for (int value = 0; value <= 100; value += 5) {
         progress.update(download, static_cast<double>(value));
         if (value % 10 == 0) progress.advance(inspect, 2.0);
-        std::this_thread::sleep_for(std::chrono::milliseconds{55});
+        std::this_thread::sleep_for(std::chrono::milliseconds{140});
     }
     progress.set_file_progress(768U * 1024U, 1024U * 1024U);
     progress.stop();

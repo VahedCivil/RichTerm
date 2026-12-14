@@ -72,6 +72,9 @@ inline FormatSpec parse_spec(std::string_view spec) {
     if (out.type && std::string_view("dxXobBcfsFeEgGaA%").find(out.type) == std::string_view::npos)
         throw format_error("Unsupported format type: " + std::string(1, out.type));
     if (out.zero) { if (out.align == '\0') out.align = '='; out.fill = '0'; }
+    if (out.align == '=' && !out.zero && out.fill == ' ') {
+        // Sign-aware alignment is valid only for numeric arguments; checked by format_value.
+    }
     return out;
 }
 
@@ -114,6 +117,8 @@ template <typename T> struct is_style_token : std::false_type {};
 template <> struct is_style_token<Color> : std::true_type {};
 template <> struct is_style_token<Style> : std::true_type {};
 template <> struct is_style_token<BackgroundColor> : std::true_type {};
+template <> struct is_style_token<RGBColor> : std::true_type {};
+template <> struct is_style_token<BackgroundRGBColor> : std::true_type {};
 template <> struct is_style_token<TextStyle> : std::true_type {};
 template <typename T> inline constexpr bool is_style_token_v = is_style_token<std::remove_cvref_t<T>>::value;
 
@@ -122,6 +127,8 @@ std::string format_value(const T& value, const FormatSpec& spec) {
     using U = std::remove_cvref_t<T>;
     if constexpr (std::is_same_v<U, std::string> || std::is_same_v<U, std::string_view>) {
         if (spec.type != '\0' && spec.type != 's') throw format_error("String used with non-string format type");
+        if (spec.sign != '-' || spec.alternate || spec.zero || spec.grouping != '\0' || spec.align == '=')
+            throw format_error("Numeric format flags are not valid for strings");
         std::string result(value);
         if (spec.precision >= 0 && result.size() > static_cast<std::size_t>(spec.precision)) result.resize(static_cast<std::size_t>(spec.precision));
         return apply_width(std::move(result), spec, false);
@@ -131,12 +138,18 @@ std::string format_value(const T& value, const FormatSpec& spec) {
     } else if constexpr (std::is_array_v<U> && std::is_same_v<std::remove_cv_t<std::remove_extent_t<U>>, char>) {
         return format_value(std::string_view{value}, spec);
     } else if constexpr (std::is_same_v<U, char>) {
-        if (spec.type == 'c' || spec.type == '\0' || spec.type == 's') return apply_width(std::string(1, value), spec, false);
+        if (spec.type == 'c' || spec.type == '\0' || spec.type == 's') {
+            if (spec.sign != '-' || spec.alternate || spec.zero || spec.grouping != '\0' || spec.align == '=')
+                throw format_error("Numeric format flags are not valid for characters");
+            return apply_width(std::string(1, value), spec, false);
+        }
         return format_value(static_cast<int>(static_cast<unsigned char>(value)), spec);
     } else if constexpr (std::is_same_v<U, bool>) {
         if (spec.type == 'd' || spec.type == 'x' || spec.type == 'X' || spec.type == 'o' || spec.type == 'b' || spec.type == 'B')
             return format_value(static_cast<unsigned int>(value), spec);
         if (spec.type != '\0' && spec.type != 's') throw format_error("Boolean used with incompatible format type");
+        if (spec.sign != '-' || spec.alternate || spec.zero || spec.grouping != '\0' || spec.align == '=')
+            throw format_error("Numeric format flags are not valid for boolean text");
         return apply_width(value ? "true" : "false", spec, false);
     } else if constexpr (std::is_integral_v<U> || std::is_enum_v<U>) {
         using Raw = typename enum_or_self<U>::type;
@@ -144,7 +157,17 @@ std::string format_value(const T& value, const FormatSpec& spec) {
         char type = spec.type ? spec.type : 'd';
         if (type == 'c') {
             if (spec.precision >= 0) throw format_error("Character format does not accept precision");
-            return apply_width(std::string(1, static_cast<char>(number)), spec, false);
+            if (spec.sign != '-' || spec.alternate || spec.zero || spec.grouping != '\0' || spec.align == '=')
+                throw format_error("Numeric format flags are not valid for character presentation");
+            if constexpr (std::is_signed_v<Raw>) {
+                if (number < 0 || static_cast<std::uintmax_t>(number) >
+                                      static_cast<std::uintmax_t>(std::numeric_limits<unsigned char>::max()))
+                    throw format_error("Character value is outside the byte range [0, 255]");
+            } else if (static_cast<std::uintmax_t>(number) >
+                       static_cast<std::uintmax_t>(std::numeric_limits<unsigned char>::max())) {
+                throw format_error("Character value is outside the byte range [0, 255]");
+            }
+            return apply_width(std::string(1, static_cast<char>(static_cast<unsigned char>(number))), spec, false);
         }
         if (type != 'd' && type != 'x' && type != 'X' && type != 'o' && type != 'b' && type != 'B')
             throw format_error("Integer used with incompatible format type");
@@ -153,6 +176,10 @@ std::string format_value(const T& value, const FormatSpec& spec) {
         using Unsigned = std::make_unsigned_t<Raw>;
         Unsigned magnitude = negative ? Unsigned(0) - static_cast<Unsigned>(number) : static_cast<Unsigned>(number);
         int base = (type == 'x' || type == 'X') ? 16 : ((type == 'o') ? 8 : ((type == 'b' || type == 'B') ? 2 : 10));
+        if (spec.alternate && base == 10)
+            throw format_error("Alternate form is not supported for decimal integers");
+        if (spec.grouping != '\0' && base != 10)
+            throw format_error("Digit grouping is supported only for decimal integers");
         const char* digits = (type == 'X' || type == 'B') ? "0123456789ABCDEF" : "0123456789abcdef";
         std::string body;
         do { body.insert(body.begin(), digits[static_cast<unsigned>(magnitude % static_cast<Unsigned>(base))]); magnitude /= static_cast<Unsigned>(base); } while (magnitude != 0);
@@ -195,6 +222,8 @@ std::string format_value(const T& value, const FormatSpec& spec) {
         return apply_width(std::move(result), spec, true);
     } else {
         if (spec.type != '\0' && spec.type != 's') throw format_error("Unsupported type for format argument");
+        if (spec.sign != '-' || spec.alternate || spec.zero || spec.grouping != '\0' || spec.align == '=')
+            throw format_error("Numeric format flags are not valid for this argument type");
         std::ostringstream stream; stream << value;
         return apply_width(stream.str(), spec, false);
     }
@@ -248,7 +277,8 @@ void format_tuple_arg_segments(const Tuple& tuple, std::size_t index, const Form
             const auto& value = std::get<I>(tuple);
             using T = std::remove_cvref_t<decltype(value)>;
             if constexpr (std::is_same_v<T, Color> || std::is_same_v<T, Style> ||
-                          std::is_same_v<T, BackgroundColor> || std::is_same_v<T, TextStyle>) {
+                          std::is_same_v<T, BackgroundColor> || std::is_same_v<T, RGBColor> ||
+                          std::is_same_v<T, BackgroundRGBColor> || std::is_same_v<T, TextStyle>) {
                 if (spec.type || spec.precision >= 0 || spec.width != 0)
                     throw format_error("Style tokens do not accept format specifications");
                 apply_token(active, value);

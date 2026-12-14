@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>RichTerm</id>
+    <version>1.0.0</version>
+    <authors>VahedCivil</authors>
+    <owners>VahedCivil</owners>
+    <license type="expression">MIT</license>
+    <projectUrl>https://github.com/VahedCivil/RichTerm</projectUrl>
+    <description>Header-only C++20 terminal presentation library.</description>
+    <tags>C++ C++20 terminal console header-only</tags>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+  </metadata>
+  <files>
+    <file src="../../include/**/*.*" target="include" />
+    <file src="build/native/RichTerm.props" target="build/native/RichTerm.props" />
+    <file src="../../LICENSE" target="LICENSE" />
+  </files>
+</package>

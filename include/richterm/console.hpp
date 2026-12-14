@@ -39,6 +39,7 @@ namespace richterm {
 
 class Table;
 class Panel;
+class Matrix;
 
 struct ConsoleOptions {
     ColorMode color{ColorMode::automatic};
@@ -115,7 +116,7 @@ inline std::optional<Color> parse_color(std::string_view name) {
         {"bright_magenta",Color::bright_magenta},{"bright_cyan",Color::bright_cyan},{"bright_white",Color::bright_white},
         {"k",Color::black},{"r",Color::red},{"g",Color::green},{"y",Color::yellow},
         {"bl",Color::blue},{"m",Color::magenta},{"c",Color::cyan},{"w",Color::white},
-        {"grey0",Color::bright_black},{"gray0",Color::bright_black}
+        {"grey0",Color::bright_black},{"gray0",Color::bright_black},{"default",Color::default_color}
     };
     for (const auto& [key, value] : colors) if (key == name) return value;
     return std::nullopt;
@@ -133,9 +134,17 @@ inline bool parse_markup_style(std::string_view tag, StyleState& state) {
         if (word == "underline" || word == "u") { state.attributes.push_back(Style::underline); recognized = true; continue; }
         if (word == "reverse" || word == "rvs") { state.attributes.push_back(Style::reverse); recognized = true; continue; }
         if (word == "strike" || word == "strikethrough") { state.attributes.push_back(Style::strike); recognized = true; continue; }
+        if (word == "blink") { state.attributes.push_back(Style::blink); recognized = true; continue; }
         if (auto color = parse_color(word)) {
-            if (background_next) state.background = *color;
-            else state.foreground = *color;
+            if (background_next) { state.background = *color; state.background_rgb.reset(); }
+            else { state.foreground = *color; state.foreground_rgb.reset(); }
+            background_next = false;
+            recognized = true;
+            continue;
+        }
+        if (auto color = parse_hex_color(word)) {
+            if (background_next) { state.background_rgb = *color; state.background.reset(); }
+            else { state.foreground_rgb = *color; state.foreground.reset(); }
             background_next = false;
             recognized = true;
             continue;
@@ -145,7 +154,9 @@ inline bool parse_markup_style(std::string_view tag, StyleState& state) {
     return recognized && !background_next;
 }
 inline bool same_style(const StyleState& a, const StyleState& b) {
-    return a.foreground == b.foreground && a.background == b.background && a.attributes == b.attributes;
+    return a.foreground == b.foreground && a.background == b.background &&
+           a.foreground_rgb == b.foreground_rgb && a.background_rgb == b.background_rgb &&
+           a.attributes == b.attributes;
 }
 } // namespace detail
 
@@ -280,6 +291,7 @@ public:
     void print(const Table& table);
     void println(const Table& table);
     void print(const Panel& panel);
+    void print(const Matrix& matrix);
     void println(const Panel& panel);
 
     void rule(std::string_view title = {}) {
@@ -306,7 +318,7 @@ public:
     // Rewrite a single terminal line. The caller should use this only while
     // supports_live_output() is true; redirected streams should use print().
     void write_live_line(std::string_view markup, bool finish_line = false) {
-        const std::string rendered = render_markup(markup);
+        const std::string rendered = detail::truncate_ansi(render_markup(markup), live_output_width());
         std::lock_guard<std::mutex> lock(output_mutex_);
         *stream_ << "\r";
         stream_->write(rendered.data(), static_cast<std::streamsize>(rendered.size()));
@@ -324,21 +336,35 @@ public:
             const auto end = markup.find('\n', begin);
             const auto line = markup.substr(begin, end == std::string_view::npos
                 ? markup.size() - begin : end - begin);
-            rendered_lines.push_back(render_markup(line));
+            rendered_lines.push_back(detail::truncate_ansi(render_markup(line), live_output_width()));
             if (end == std::string_view::npos) break;
             begin = end + 1;
         }
         if (rendered_lines.empty()) rendered_lines.emplace_back();
 
         std::lock_guard<std::mutex> lock(output_mutex_);
-        if (previous_line_count > 0) {
-            *stream_ << "\x1b[" << previous_line_count << 'A';
-        }
-        for (const auto& line : rendered_lines) {
+        const std::size_t line_count = std::max(previous_line_count, rendered_lines.size());
+        // The cursor is deliberately restored to the first row after every frame,
+        // so the next update starts at the same position without moving vertically.
+        for (std::size_t index = 0; index < line_count; ++index) {
             *stream_ << "\r\x1b[2K";
-            stream_->write(line.data(), static_cast<std::streamsize>(line.size()));
-            *stream_ << '\n';
+            if (index < rendered_lines.size()) {
+                const auto& line = rendered_lines[index];
+                stream_->write(line.data(), static_cast<std::streamsize>(line.size()));
+            }
+            if (index + 1 < line_count) *stream_ << '\n';
         }
+        if (line_count > 1) *stream_ << "\x1b[" << (line_count - 1) << 'A';
+        *stream_ << '\r';
+        stream_->flush();
+    }
+
+    // Leave the final frame visible and place the cursor on the line after it.
+    void finish_live_frame(std::size_t line_count) {
+        if (line_count == 0) return;
+        std::lock_guard<std::mutex> lock(output_mutex_);
+        if (line_count > 1) *stream_ << "\x1b[" << (line_count - 1) << 'B';
+        *stream_ << "\r\n";
         stream_->flush();
     }
 
@@ -399,6 +425,14 @@ public:
 private:
     [[nodiscard]] ColorMode effective_color_mode() const noexcept {
         return color_enabled() ? ColorMode::always : ColorMode::never;
+    }
+    [[nodiscard]] std::size_t live_output_width() const noexcept {
+        int width = options_.width;
+        if (is_terminal()) {
+            const int current_width = detail::terminal_width(*stream_);
+            if (current_width > 0) width = std::min(width, current_width);
+        }
+        return static_cast<std::size_t>(std::max(1, width > 1 ? width - 1 : 1));
     }
     std::ostream* stream_;
     ConsoleOptions options_;

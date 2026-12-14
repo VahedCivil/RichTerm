@@ -1,11 +1,11 @@
-# Showcase GIF
+# RichTerm 1.0.0 GIF recordings
 
-Save the short recording of `richterm_showcase` as `richterm-showcase.gif` in this directory.
+Capture these three animated recordings from the final release source:
 
-The repository README embeds it with:
+- `showcase.gif` — `examples/showcase.cpp`
+- `progress.gif` — `examples/progress.cpp`
+- `status.gif` — `examples/status.cpp`
 
-```markdown
-![RichTerm 0.5.0 showcase](richterm-showcase.gif)
-```
+Keep the terminal size consistent and large enough for the output to remain readable. Prefer a reasonably short recording and optimize GIF size (ideally below 10 MB). The showcase and the two live-rendering examples intentionally run long enough for the animation stages to be visible.
 
-Keep the GIF reasonably small (preferably below 10 MB) and capture the integrated terminal at a readable size.
+The older `richterm-showcase.gif` file, if present, is a legacy 0.5.0 preview and is not referenced by the 1.0.0 README. Replace it only if you intentionally want to retain a historical recording.

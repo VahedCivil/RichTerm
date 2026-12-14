@@ -1,0 +1,1 @@
+62815b848c12892753110423906c43cf21880b7ad5fc10a1b3139261e3587b9d  packaging/visual-studio/artifacts/RichTerm.1.0.0.nupkg

@@ -1,4 +1,4 @@
-# RichTerm 0.5.0
+# RichTerm 1.0.0
 
 RichTerm は、色付きターミナル出力のための独立したヘッダーオンリー C++20 ライブラリです。Console、BBCode マークアップ、書式文字列、テーブル、パネル、ツリー、複数列、レイアウト、Progress、Status、Logging を提供します。
 
@@ -22,3 +22,6 @@ int main() {
 ```
 
 C++20 と CMake 3.20 以降が必要です。サードパーティの実行時依存はありません。詳細な API と書式仕様はメイン README および `docs/` を参照してください。
+
+## 1.0.0 の変更点
+24-bit RGB/Hex カラー、Blink、Tree ガイド線の色設定、矩形 Matrix 表示を追加しました。完全な API とインストール手順は英語版 README を参照してください。

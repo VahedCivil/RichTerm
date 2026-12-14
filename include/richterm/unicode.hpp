@@ -113,6 +113,37 @@ struct Utf8Cluster {
     return width;
 }
 
+
+[[nodiscard]] inline std::string truncate_ansi(std::string_view text, std::size_t max_width) {
+    std::string result;
+    result.reserve(text.size());
+    std::size_t width = 0;
+    std::size_t offset = 0;
+    bool contains_sgr = false;
+
+    while (offset < text.size()) {
+        if (text[offset] == '\x1b' && offset + 1 < text.size() && text[offset + 1] == '[') {
+            std::size_t end = offset + 2;
+            while (end < text.size() && (text[end] < '@' || text[end] > '~')) ++end;
+            if (end < text.size()) {
+                result.append(text.substr(offset, end - offset + 1));
+                if (text[end] == 'm') contains_sgr = true;
+                offset = end + 1;
+                continue;
+            }
+        }
+
+        const auto cluster = decode_cluster(text, offset);
+        if (cluster.width > max_width - std::min(width, max_width)) break;
+        result.append(text.substr(offset, cluster.bytes));
+        width += cluster.width;
+        offset += cluster.bytes;
+    }
+
+    if (offset < text.size() && contains_sgr) result += "\x1b[0m";
+    return result;
+}
+
 [[nodiscard]] inline std::string wrap_utf8(std::string_view text, std::size_t width) {
     if (width == 0) return std::string{text};
     std::string result;

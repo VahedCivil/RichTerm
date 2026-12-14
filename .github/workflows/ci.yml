@@ -1,4 +1,5 @@
 name: CI
+
 on:
   push:
     branches: [main]
@@ -10,14 +11,56 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        build_type: [Debug, Release]
+        include:
+          - os: ubuntu-latest
+            build_type: Debug
+          - os: ubuntu-latest
+            build_type: Release
+          - os: windows-latest
+            build_type: Debug
+          - os: windows-latest
+            build_type: Release
+          - os: macos-latest
+            build_type: Release
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DRICHTERM_BUILD_TESTS=ON -DRICHTERM_BUILD_EXAMPLES=ON
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DCMAKE_INSTALL_PREFIX="${{ github.workspace }}/stage install" -DRICHTERM_BUILD_TESTS=ON -DRICHTERM_BUILD_EXAMPLES=ON
       - name: Build
         run: cmake --build build --config ${{ matrix.build_type }} --parallel
-      - name: Test
+      - name: Unit tests
         run: ctest --test-dir build -C ${{ matrix.build_type }} --output-on-failure
+      - name: Install package
+        run: cmake --install build --config ${{ matrix.build_type }}
+      - name: Configure independent consumer
+        run: cmake -S tests/consumer -B consumer-build -DCMAKE_PREFIX_PATH="${{ github.workspace }}/stage install" -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+      - name: Build independent consumer
+        run: cmake --build consumer-build --config ${{ matrix.build_type }} --parallel
+      - name: Run independent consumer
+        run: ctest --test-dir consumer-build -C ${{ matrix.build_type }} --output-on-failure
+
+  clang:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure with Clang
+        run: cmake -S . -B build -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release -DRICHTERM_BUILD_TESTS=ON -DRICHTERM_BUILD_EXAMPLES=ON
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure with ASan and UBSan
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DRICHTERM_BUILD_TESTS=ON -DRICHTERM_BUILD_EXAMPLES=ON -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        env:
+          ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: ctest --test-dir build --output-on-failure

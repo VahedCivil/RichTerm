@@ -1,28 +1,43 @@
-# GitHub publication checklist — RichTerm 0.5.0
+# GitHub publication checklist — RichTerm 1.0.0
 
-This checklist describes publication steps; no repository push, tag, or GitHub Release is performed by building the source archive.
+This checklist describes publication steps. Building the source archive does not push commits, create a tag, or publish a GitHub Release.
 
-1. Confirm that the intended GitHub repository exists and that you have permission to push to it.
-2. Extract `RichTerm-0.5.0-source.zip` and inspect the complete project root, including the hidden `.github` directory.
-3. Review the final source diff, README examples, version metadata, changelog, license and release notes.
-4. Apply the repository topics listed in `GITHUB_TOPICS.txt`.
-5. Configure and build locally:
+## Source and version integrity
 
-   ```bash
-   cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-   cmake --build build --config Release --parallel
-   ctest --test-dir build -C Release --output-on-failure
-   ```
+- [ ] Confirm the source archive was built from the intended clean Git commit and branch.
+- [ ] Confirm `CMakeLists.txt`, `include/richterm/richterm.hpp`, `CITATION.cff`, README, changelog and package metadata all identify `1.0.0`.
+- [ ] Review the complete diff and verify no build artifacts or unrelated files are included.
+- [ ] Confirm the MIT license and all package metadata.
 
-6. Push the source to the intended branch (for example, `main`) and wait for the GitHub Actions matrix (Linux, Windows and macOS; Debug and Release) to pass.
-7. Manually verify Windows Terminal UTF-8/ANSI rendering and at least one POSIX terminal. Also check redirected output.
-8. Only after CI and manual checks pass, create and push the version tag:
+## Build and test
 
-   ```bash
-   git tag -a v0.5.0 -m "RichTerm 0.5.0"
-   git push origin v0.5.0
-   ```
+- [ ] Configure, build and run CTest in Debug and Release.
+- [ ] Build every example.
+- [ ] Install to a prefix containing spaces and build `tests/consumer` using `find_package(RichTerm CONFIG REQUIRED)`.
+- [ ] Run GCC, Clang, MSVC and AppleClang CI jobs.
+- [ ] Run AddressSanitizer and UndefinedBehaviorSanitizer jobs.
+- [ ] Build and test the UCRT64 and MINGW64 packages in their matching MSYS2 shells.
+- [ ] Restore/build the NuGet package in a real MSVC Native C++ project.
+- [ ] Manually test cursor behavior, RGB, Blink, Unicode and redirected output in Windows Terminal, Linux terminal and macOS Terminal/iTerm-compatible terminal.
 
-9. Create a GitHub Release for `v0.5.0`, attach the source ZIP, and summarize the changes from `CHANGELOG.md`.
+## Media and documentation
 
-The project is a focused C++20 terminal library; this release does not claim full API parity with Python Rich. Windows visual behavior must be confirmed on a real Windows terminal before release publication.
+- [ ] Capture `docs/gifs/showcase.gif`, `docs/gifs/progress.gif` and `docs/gifs/status.gif` from the final source.
+- [ ] Capture the PNGs listed in `docs/screenshots/README.md`.
+- [ ] Verify every README media path exists and images are readable at their configured widths.
+- [ ] Review translations; non-English translations must be reviewed by a competent speaker before claiming parity.
+
+## GitHub publication
+
+- [ ] Push the reviewed source to `main`.
+- [ ] Wait for every required GitHub Actions job to pass.
+- [ ] Create the annotated tag only after explicit maintainer approval:
+
+  ```bash
+  git tag -a v1.0.0 -m "RichTerm 1.0.0"
+  git push origin v1.0.0
+  ```
+
+- [ ] Create the GitHub Release for `v1.0.0` and attach the final source ZIP and verified package artifacts.
+- [ ] Do not describe MSYS2 or NuGet packages as tested until their native validation steps above have passed.
+- [ ] Confirm the GitHub Release page, checksums and installation instructions.

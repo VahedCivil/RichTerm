@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Header-only](https://img.shields.io/badge/library-header--only-informational.svg)](#features)
 
-**RichTerm is a lightweight, modular C++20 terminal presentation library for colorful console output, format strings, BBCode-style markup, tables, animated progress bars, and status spinners.**
+**RichTerm 1.0.0 is a lightweight, modular, header-only C++20 terminal presentation library for formatted console output, BBCode-style markup, RGB/Hex colors, tables, trees, matrix display, animated progress bars, and status spinners.**
 
 It is an independently implemented C++ library inspired by the user experience of [Rich for Python](https://github.com/Textualize/rich) and the color/formatting workflow of [ColormaCpp](https://github.com/VahedCivil/ColormaCpp). It is not an official port of Rich and is not affiliated with Textualize.
 
@@ -18,9 +18,9 @@ It is an independently implemented C++ library inspired by the user experience o
 - **Console** — formatted `print`, `println`, and `write`; terminal-aware ANSI color selection; terminal-width detection; markup rendering; section rules.
 - **Format strings** — automatic `{}` fields, escaped braces, numeric format specifications, alignment, fill, signs, zero padding, grouping, precision, integer bases, floating-point notation, and percentage output.
 - **BBCode-style markup** — nested tags such as `[bold cyan]...[/bold cyan]`, `[u]...[/u]`, `[i]...[/i]`, color names, and `on` background colors.
-- **Colorma-style tokens** — 16 standard/bright foreground colors, 16 backgrounds, bold, dim, italic, underline, reverse, strike, reset, and automatic/always/never color modes.
+- **Colorma-style tokens** — 16 standard/bright foreground colors, 16 backgrounds, 24-bit RGB/Hex foreground and background, bold, dim, italic, underline, reverse, strike, blink, reset, and automatic/always/never color modes.
 - **Tables** — Unicode box drawing, terminal-cell-aware width measurement for common Unicode ranges, aligned columns, optional wrapping with a maximum width, header/caption/title, and independently styled borders and row separators.
-- **Tree, Columns and Layout** — lightweight tree rendering, multi-column text and row-oriented layouts.
+- **Tree, Columns, Matrix and Layout** — styled tree guides, multiline multi-column text, rectangular matrix rendering through Table, and row-oriented layouts.
 - **Logging** — timestamped log records with trace/debug/info/warning/error/critical levels and configurable threshold.
 - **Panels** — titled bordered content blocks with configurable width, padding, alignment, and styles.
 - **Date and time** — `std::chrono`-based date/time formatting and human-readable duration formatting.
@@ -28,14 +28,15 @@ It is an independently implemented C++ library inspired by the user experience o
 - **Status** — animated Unicode spinner with in-place line updates designed to reduce visible clearing/flicker, and readable log output when redirected.
 - **Console colors** — `SetColor()` for default foreground/background, direct color/style tokens, and BBCode markup.
 - **BBCode aliases** — `[b]`, `[i]`, `[u]`, `[r]`, `[g]`, `[y]`, `[bl]`, `[k]` and other unambiguous aliases; `[b]` means bold and `[bl]` means blue.
-- **CMake package** — exported `RichTerm::RichTerm` target and installable headers.
+- **CMake package** — exported `RichTerm::RichTerm` target, installable headers, and independently tested consumer workflow.
+- **Package metadata** — MSYS2 UCRT64/MINGW64 PKGBUILD templates and a NuGet package layout for Native Visual C++ projects.
 - **No third-party dependencies** — header-only implementation using the C++ standard library.
 
 ## Scope and compatibility
 
 RichTerm intentionally implements a focused subset of Rich's terminal-facing features, including Console, formatting, markup, tables, tree rendering, columns, layouts, logging, progress and status workflows.
 
-The following Rich features are **not included** in this release: Markdown rendering, Pygments syntax highlighting, tracebacks, full-screen live layouts, Jupyter integration, SVG/HTML export, emoji substitution, automatic layout/renderable protocols, and Rich's full theme/highlighter ecosystem. Progress and Status implement focused live terminal animations, not the complete Rich Live subsystem. These features would need additional subsystems or dependencies and are outside the current tested scope.
+The following Rich-like features are **not included** in this release: a full JSON framework/parser, full Markdown rendering, complete syntax highlighting, advanced tracebacks, full-screen live layouts, Jupyter integration, SVG/HTML export, emoji substitution, automatic layout/renderable protocols, and Rich's full theme/highlighter ecosystem. Progress and Status implement focused live terminal animations, not the complete Rich Live subsystem. These features would need additional subsystems or dependencies and are outside the current tested scope.
 
 The format engine follows a practical subset of Python's format mini-language and familiar C++ formatting conventions. It is not a full implementation of Python `str.format`, `std::format`, or the `{fmt}` library. Positional/named fields, locale-aware `n`, and custom formatter specializations are not implemented. Date/time presentation is provided separately by the `datetime.hpp` helpers.
 
@@ -45,7 +46,7 @@ The format engine follows a practical subset of Python's format mini-language an
 - CMake 3.20 or newer for the CMake workflow.
 - No third-party libraries.
 
-The revised source bundle has been built and tested locally with GCC 14.2 and CMake on Linux. Windows-specific UTF-8 setup and MSVC `/utf-8` options are included, but this environment cannot run a real MSVC/Windows terminal test; run the included GitHub Actions matrix before claiming Windows visual compatibility.
+The source has been built and tested locally with GCC 14.2 and Clang 17 on Linux. Windows/MSVC and macOS/AppleClang validation must be completed by the included GitHub Actions workflow before claiming cross-platform CI success. Real terminal cursor behavior still requires manual checks in native terminal emulators.
 
 ## Quick start
 
@@ -126,7 +127,7 @@ find_package(RichTerm CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE RichTerm::RichTerm)
 ```
 
-RichTerm is header-only; no separate runtime library needs to be deployed.
+RichTerm is header-only; no separate runtime library needs to be deployed. See [`docs/INSTALLATION.md`](docs/INSTALLATION.md) for MSYS2 and Visual Studio packaging details and the standalone consumer test.
 
 ## Console and markup
 
@@ -233,6 +234,17 @@ const auto emphasized = colorize("Important", Color::bright_white,
 
 `ColorMode` values are `automatic`, `always`, and `never`. ANSI output is reset at each rendered segment so styles do not leak into later console text.
 
+### RGB and Hex colors
+
+```cpp
+using namespace richterm;
+console.print("[#FF29A2]Hex foreground[/] [#36CFC9 on #202830]RGB foreground/background[/]");
+console.print("{}24-bit foreground{}", rgb(255, 41, 162), Style::reset);
+console.print("{}24-bit background{}", Color::white + on(rgb(32, 40, 48)), Style::reset);
+```
+
+`rgb(red, green, blue)` validates every channel in `[0, 255]`. Hex markup accepts exactly `#RRGGBB`. ANSI 24-bit color has no alpha blending; terminals without True Color support may ignore the 24-bit sequence or render inaccurate colors. Use `ColorMode::never` for plain-text output. `Style::blink` and `[blink]...[/]` emit the standard SGR blink attribute; terminal support varies.
+
 ## Tables
 
 ```cpp
@@ -248,6 +260,24 @@ console.print(table);          // or console.print(table.render())
 ```
 
 Tables calculate widths using terminal-cell widths for common combining marks, East Asian wide/full-width characters, and emoji sequences. Set `Table::set_max_width()` to constrain the table and wrap cells; `set_line_style()` controls the color of row separator lines independently from the outer border. Unicode width handling is based on compact built-in ranges rather than a complete generated Unicode database, so unusual scripts and terminal-specific emoji presentation may still differ between terminals.
+
+## Tree, Columns and Matrix
+
+```cpp
+richterm::Tree tree("root");
+tree.set_guide_color(richterm::rgb(80, 160, 255));
+tree.add("branch").add("leaf");
+console.print(tree.render());
+
+richterm::Columns columns(2);
+columns.add("first").add("second").add("third");
+console.print(columns.render(60));
+
+richterm::Matrix matrix({{"1", "2"}, {"3", "4"}}, "Values");
+console.print(matrix);
+```
+
+`Matrix` reuses `Table` for rectangular string data. Empty matrices render empty output; rows with different column counts are rejected with `std::invalid_argument`. `Columns` preserves explicit line breaks and accounts for ANSI escape sequences when measuring visible cell width. It does not wrap or truncate long items; narrow terminal widths can therefore be exceeded by a long cell.
 
 ## Panels
 
@@ -293,23 +323,55 @@ console.print("[bold cyan]Important[/] [yellow]warning[/]");
 console.print("{}colored with a token{}", richterm::Color::green, richterm::Style::reset);
 ```
 
-`SetColor()` controls the default foreground/background. Explicit BBCode tags and formatting tokens can override it. Theme presets and semantic theme roles are intentionally not part of 0.5.0.
+`SetColor()` controls the default foreground/background. Explicit BBCode tags and formatting tokens can override it. Theme presets and semantic theme roles are intentionally outside the 1.0.0 API.
 
 ## BBCode aliases
 
 `[b]` is bold, `[i]` italic, `[u]` underline, `[r]` red, `[g]` green, `[y]` yellow, `[bl]` blue, `[k]` black, `[c]` cyan, `[m]` magenta and `[w]` white. Use full names whenever clarity is preferred. The blue alias is `bl` so it cannot collide with bold or black.
 
-## Showcase preview
+## Showcase preview and visual examples
 
-![RichTerm 0.5.0 showcase](docs/gifs/richterm-showcase.gif)
+The following media paths are reserved for recordings and screenshots captured from the final 1.0.0 build. The GIF and PNG files are intentionally supplied by the maintainer; do not commit placeholder or stale media as 1.0.0 output.
 
-## Full showcase and recording
+<img src="docs/gifs/showcase.gif" width="720" alt="RichTerm 1.0.0 full showcase recording">
 
-Build and run `richterm_showcase` from the build directory. It demonstrates markup, tables, panels, date/time, multi-task determinate and indeterminate progress, themes and status.
+- Progress recording: `docs/gifs/progress.gif`
+- Status recording: `docs/gifs/status.gif`
 
-- Put screenshots in `docs/screenshots/`.
-- Put the recording at `docs/gifs/richterm-showcase.gif`.
-- Embed it in this README with `![RichTerm 0.5.0 showcase](docs/gifs/richterm-showcase.gif)`.
+Screenshots are placed in collapsible sections to keep the README compact:
+
+<details><summary>Console output</summary>
+<img src="docs/screenshots/console.png" width="700" alt="RichTerm Console output example">
+</details>
+<details><summary>Formatting and markup</summary>
+<img src="docs/screenshots/formatting.png" width="700" alt="RichTerm format specifier example">
+<img src="docs/screenshots/markup.png" width="700" alt="RichTerm BBCode markup example">
+</details>
+<details><summary>Table, Panel and Matrix</summary>
+<img src="docs/screenshots/table.png" width="700" alt="RichTerm table example">
+<img src="docs/screenshots/panel.png" width="700" alt="RichTerm panel example">
+<img src="docs/screenshots/matrix.png" width="700" alt="RichTerm matrix example">
+</details>
+<details><summary>Tree, Columns and Layout</summary>
+<img src="docs/screenshots/tree.png" width="700" alt="RichTerm tree example">
+<img src="docs/screenshots/columns_layout.png" width="700" alt="RichTerm columns and layout example">
+</details>
+<details><summary>Logging and date/time</summary>
+<img src="docs/screenshots/logging.png" width="700" alt="RichTerm logger example">
+<img src="docs/screenshots/datetime.png" width="700" alt="RichTerm date and time example">
+</details>
+
+Capture `showcase.gif`, `progress.gif` and `status.gif` from the matching examples after building the release source. Capture the PNG files from the standalone examples. Keep media reasonably small and use readable terminal dimensions. See [`docs/screenshots/README.md`](docs/screenshots/README.md) and [`docs/gifs/README.md`](docs/gifs/README.md) for the exact file list.
+
+## Install on MSYS2 and Visual Studio
+
+### MSYS2 UCRT64 / MINGW64
+
+Use the matching shell and PKGBUILD under `packaging/msys2/`. The package is prepared for local building; it is **not** in the official MSYS2 package repository. Run `packaging/msys2/prepare-source.sh` from the repository root to place the final source archive beside each PKGBUILD and update its SHA-256, then run `makepkg --syncdeps --cleanbuild` in the matching shell. See [`packaging/msys2/README.md`](packaging/msys2/README.md).
+
+### Visual Studio Native C++
+
+For Visual Studio CMake Projects, install RichTerm to a prefix and use `find_package(RichTerm CONFIG REQUIRED)` with `RichTerm::RichTerm`. For traditional MSBuild Native C++ projects, a NuGet package is included in `packaging/visual-studio/artifacts/`; rebuild it with `nuget pack RichTerm.nuspec` or the provided packaging script. The NuGet/MSVC restore-and-build path still requires validation on a Windows machine before public release.
 
 ## Progress color
 
@@ -387,7 +449,7 @@ Issues, bug reports, documentation fixes, tests, and focused feature contributio
 
 ## License
 
-RichTerm 0.5.0 is released under the MIT License. See [LICENSE](LICENSE).
+RichTerm 1.0.0 is released under the MIT License. See [LICENSE](LICENSE).
 
 ## Search keywords
 

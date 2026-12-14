@@ -50,3 +50,8 @@ richterm::format("|{:^8s}|", "C++");                   // |  C++   |
 - `#` enables alternate integer prefixes and `showpoint` for floating-point values.
 - `{{` and `}}` produce literal braces. Invalid braces, incompatible types, missing arguments and extra arguments throw `richterm::format_error`.
 - This is a supported subset, not full Python `str.format`, `std::format`, or `{fmt}` compatibility.
+
+
+Character presentation `c` accepts only values in the byte range `[0, 255]`. String precision is byte-based and can split a multi-byte UTF-8 sequence; it is not Unicode code-point or grapheme-aware.
+
+- Sign flags are numeric-only. Alternate form is rejected for decimal integers, and integer grouping is supported only for decimal integers. String and character presentation reject numeric-only flags.

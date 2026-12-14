@@ -1,4 +1,4 @@
-# API Reference (0.5.0)
+# API Reference (1.0.0)
 
 ## Headers
 
@@ -6,9 +6,10 @@
 |---|---|
 | `<richterm/console.hpp>` | `Console`, `ConsoleOptions`, terminal and live-output helpers |
 | `<richterm/format.hpp>` | `format`, `format_error`, `format_segments` |
-| `<richterm/style.hpp>` | `Color`, `Style`, `ColorMode`, `TextStyle`, `on`, `colorize` |
+| `<richterm/style.hpp>` | `Color`, `RGBColor`, `Style`, `ColorMode`, `TextStyle`, `rgb`, `parse_hex_color`, `on`, `colorize` |
 | `<richterm/table.hpp>` | `Table`, `TableColumn`, `Alignment` |
-| `<richterm/tree.hpp>` | `Tree` |
+| `<richterm/tree.hpp>` | `Tree` with independently configurable guide color |
+| `<richterm/matrix.hpp>` | `Matrix`, rectangular string matrix rendered through `Table` |
 | `<richterm/columns.hpp>` | `Columns` |
 | `<richterm/layout.hpp>` | `Layout` |
 | `<richterm/logging.hpp>` | `Logger`, `LogLevel` |
@@ -26,6 +27,7 @@
 - `print(format_string, args...)` formats arguments and appends a newline.
 - `write(...)` is the no-newline equivalent.
 - `print(const Table&)` writes a table.
+- `print(const Matrix&)` writes a matrix through the Table renderer.
 - `rule(title)` prints a horizontal rule.
 - `pause(seconds)` or `pause(std::chrono::duration)` pauses execution.
 - `clear()` clears an interactive terminal and does nothing for redirected streams.
@@ -38,6 +40,12 @@ On Windows, a real console output handle is initialized for UTF-8 and Virtual Te
 ## Format engine
 
 `richterm::format("{:.3f}", value)` returns a string. Replacement fields are automatic and consume arguments left-to-right. A field is `{}` or `{:spec}`. Positional and named fields are not available. See [FORMAT_SPECIFIERS.md](FORMAT_SPECIFIERS.md).
+
+## Colors and styles
+
+`RGBColor` stores three 8-bit channels. Use `rgb(red, green, blue)` to construct a color; each channel is checked and values outside `[0, 255]` throw `std::out_of_range`. `parse_hex_color("#RRGGBB")` returns `std::optional<RGBColor>` and rejects all other lengths or non-hex characters. `on(RGBColor)` selects an RGB background. `Style::blink` emits SGR 5; support is terminal-dependent. Markup accepts `[blink]...[/]`, `[#RRGGBB]...[/]`, and `[foreground on #RRGGBB]...[/]`.
+
+ANSI RGB uses SGR `38;2;r;g;b` for foreground and `48;2;r;g;b` for background. Alpha is not supported. RichTerm does not currently probe True Color capability; terminal compatibility depends on the terminal emulator and `ColorMode` selection.
 
 ## Tables
 
@@ -54,7 +62,7 @@ progress.advance(task, 5.0);
 progress.stop();
 ```
 
-On a recognized terminal, `start()` launches a small refresh thread and redraws the task frame in place. Task changes are synchronized; `tasks()` returns a snapshot copy. `stop()` joins the worker and leaves the final frame visible. `auto_refresh=false` disables the worker. When output is redirected, Progress prints an initial snapshot at `start()`, a final snapshot at `stop()`, and intermediate snapshots on explicit `refresh()` calls. It never emits cursor-control sequences in this mode.
+On a recognized terminal, `start()` launches a small refresh thread and redraws the task frame in place. Task changes are synchronized; `tasks()` returns a snapshot copy. `stop()` joins the worker, leaves the final frame visible and moves the cursor below it. Live frame lines are clipped to the configured/current terminal width minus one cell to avoid automatic wrapping; ordinary Console output is not clipped. `auto_refresh=false` disables the worker. When output is redirected, Progress prints an initial snapshot at `start()`, a final snapshot at `stop()`, and intermediate snapshots on explicit `refresh()` calls. It never emits cursor-control sequences in this mode.
 
 Use `set_bar_width()` and `set_description_width()` and `set_description_alignment()` to configure the description column. `set_show_elapsed()` and `set_show_remaining()` control timing columns. `set_time_format()` accepts `{h}`, `{m}` and `{s}` tokens. `set_file_progress(completed_bytes, total_bytes)` adds file sizes and average transfer speed; `set_file_info()` sets a custom information line. The average speed is measured from Progress construction time.
 
@@ -117,9 +125,9 @@ Malformed format strings, incompatible types, missing/extra arguments, invalid s
 
 
 
-## Tree, Columns and Layout
+## Tree, Columns, Matrix and Layout
 
-`Tree::add(label)` adds a child and returns it for nested construction. `Tree::render()` returns a Unicode branch representation. `Columns::add(text)` appends an item; `render(width)` arranges items in a row-major grid with the configured gap. `Layout::add_row(cells)` adds an aligned row of columns and `render()` returns all rows.
+`Tree::add(label)` adds a child and returns it for nested construction. `set_guide_color(Color)` or `set_guide_color(RGBColor)` styles the connector glyphs; node labels remain independent. `Tree::render()` returns markup-capable Unicode branch text. `Columns::add(text)` appends an item; `render(width)` arranges items in a row-major grid, preserves explicit multiline cells and strips ANSI escapes for width measurement. Long items are not wrapped or truncated. `Layout::add_row(cells)` adds an aligned row of columns and `render()` returns all rows. `Matrix` accepts `std::vector<std::vector<std::string>>`; all rows must have equal lengths. Ragged matrices throw `std::invalid_argument`, and empty matrices render empty output.
 
 ## Logging
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0 — Stable API, RGB colors and terminal rendering improvements
+
+- Added validated 24-bit RGB foreground/background colors and six-digit `#RRGGBB` markup parsing.
+- Added standard SGR Blink support through `Style::blink` and `[blink]` markup.
+- Added independently configurable Tree guide colors, including RGB.
+- Added rectangular `Matrix` rendering by reusing the existing `Table` implementation; ragged rows are rejected.
+- Improved Columns rendering for multiline cells and ANSI-aware visible-width calculation; long cells are not wrapped or truncated.
+- Anchored multi-line Progress frames at their first row, cleared stale rows when frame height shrinks, and restored the cursor below the final frame on stop.
+- Hardened integer `{:c}` formatting to reject negative values and values above 255.
+- Expanded regression tests, CMake consumer validation, compiler CI and sanitizer workflow.
+- Added MSYS2 UCRT64/MINGW64 PKGBUILD templates and a NuGet layout for Native Visual C++ projects. Platform package builds still require native Windows/MSYS2 validation.
+- Reworked the comprehensive Showcase and slowed Progress/Status examples for usable recordings.
+- Updated API, architecture, live rendering, installation and release documentation.
+- RGB capability probing, coordinated concurrent Live/Logger regions, and media capture are documented limitations or maintainer tasks; no unsupported capability is claimed.
+
 ## 0.5.0 — Markup fixes, layout helpers and documentation
 
 - Fixed BBCode state handling when markup tags surround automatic format fields; regression tests cover date, integer and percentage output.

@@ -1,4 +1,4 @@
-# Live rendering in RichTerm 0.5.0
+# Live rendering in RichTerm 1.0.0
 
 RichTerm provides focused live terminal updates through `Progress` and `Status`. They are deliberately smaller than Python Rich's full-screen `Live` and `Layout` systems.
 
@@ -31,6 +31,12 @@ status.stop("Report finished");
 ```
 
 The default spinner rate is 5 FPS to make frames easier to perceive. A custom positive finite rate in `(0, 1000]` can be supplied. `Status` owns its worker thread and joins it in `stop()` and destruction. Keep the `Console` and its output stream alive until the Status object has stopped or been destroyed.
+
+## Cursor behavior
+
+`Progress` multi-line frames are written into a fixed-height region. After each frame, the cursor is returned to the first row of that region; subsequent frames overwrite the same rows and clear stale rows when the frame becomes shorter. When `Progress::stop()` completes, the final frame remains visible and the cursor moves to the line immediately below it. This behavior relies on ANSI cursor movement and should be checked in the target terminal emulator.
+
+`Status` is a single-line renderer and updates in place using carriage return. Live lines are clipped to one cell less than the configured/current terminal width to avoid terminal auto-wrap; clipping preserves UTF-8 display clusters and ANSI SGR resets. This clipping applies only to live output, not ordinary `Console::print`. Console serializes individual writes, but Progress and Status do not share a live-region manager. **Do not run both live renderers concurrently on the same terminal.** Logger output is also not coordinated with an active live frame. This coordination was intentionally excluded from 1.0.0 to avoid a broad and high-risk renderer rewrite.
 
 ## Live output limitations
 

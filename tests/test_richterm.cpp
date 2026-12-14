@@ -24,6 +24,12 @@ void require_throws(Function&& function, const char* message) {
 int main() {
     using namespace richterm;
 
+    static_assert(static_cast<unsigned>(Style::reset) == 6,
+                  "Existing Style enum values must remain stable");
+    require(detail::truncate_ansi("abcdef", 4) == "abcd",
+            "ANSI-aware truncation must respect the requested display width");
+    require(detail::truncate_ansi("\x1b[31m界ab\x1b[0m", 2) == "\x1b[31m界\x1b[0m",
+            "ANSI-aware truncation must preserve wide UTF-8 clusters and reset styles");
     // Format strings: braces, width, alignment, numeric bases, signs and precision.
     require(format("{} {} {{ok}}", "RichTerm", 17) == "RichTerm 17 {ok}", "Basic formatting failed");
     require(format("{:#08x}", 48879) == "0x00beef", "Alternate hexadecimal or zero padding failed");
@@ -81,6 +87,27 @@ int main() {
     require(sink.str().find("\rstatus update\x1b[K") != std::string::npos &&
             sink.str().find("\x1b[2K") == std::string::npos,
             "Live line update should write then erase trailing characters, not clear before drawing");
+    std::ostringstream narrow_sink;
+    Console narrow_console(narrow_sink, {ColorMode::never, 5, true});
+    narrow_console.write_live_line("abcdef");
+    require(narrow_sink.str() == "\rabcd\x1b[K",
+            "Live line output must reserve the last terminal cell to avoid wrapping");
+    sink.str({}); sink.clear();
+    console.write_live_frame("first\nsecond", 0);
+    const auto first_frame = sink.str();
+    require(first_frame.find("first\n") != std::string::npos &&
+            first_frame.find("second") != std::string::npos &&
+            first_frame.ends_with("\x1b[1A\r"),
+            "Multi-line live frame must restore cursor to the first row");
+    sink.str({}); sink.clear();
+    console.write_live_frame("updated", 2);
+    require(sink.str().find("\r\x1b[2Kupdated") == 0 &&
+            sink.str().find("\x1b[2Kupdated") != std::string::npos &&
+            sink.str().find("\n\r\x1b[2K") != std::string::npos,
+            "Live frame update must clear stale rows and keep cursor anchored");
+    sink.str({}); sink.clear();
+    console.finish_live_frame(3);
+    require(sink.str() == "\x1b[2B\r\n", "Finishing a live frame must leave the cursor below it");
     sink.str({}); sink.clear();
     console.print("[b y]short aliases[/]");
     require(sink.str().find("\x1b[33;1mshort aliases\x1b[0m") != std::string::npos,
@@ -121,6 +148,35 @@ int main() {
     const auto automatic_colorized = colorize("plain", Color::red, ColorMode::automatic);
     require(automatic_colorized == "plain", "Standalone automatic colorize must respect redirected stdout");
 
+    const auto rgb_value = rgb(255, 41, 162);
+    StyleState rgb_foreground_state;
+    rgb_foreground_state.foreground_rgb = rgb_value;
+    const auto rgb_ansi = to_ansi(rgb_foreground_state, "rgb", ColorMode::always);
+    require(rgb_ansi.find("\x1b[38;2;255;41;162m") == 0, "RGB foreground ANSI encoding failed");
+    StyleState rgb_background_state;
+    rgb_background_state.background_rgb = rgb(1, 2, 3);
+    const auto rgb_background = to_ansi(rgb_background_state, "bg", ColorMode::always);
+    require(rgb_background.find("\x1b[48;2;1;2;3m") == 0, "RGB background ANSI encoding failed");
+    const auto rgb_helper = colorize("color", rgb(9, 8, 7), std::optional<RGBColor>{rgb(6, 5, 4)},
+                                     {Style::bold}, ColorMode::always);
+    require(rgb_helper.find("\x1b[38;2;9;8;7;48;2;6;5;4;1m") == 0,
+            "RGB colorize helper failed");
+    require(parse_hex_color("#FF29A2") == std::optional<RGBColor>{rgb(255, 41, 162)},
+            "Six-digit hexadecimal color parsing failed");
+    require(!parse_hex_color("#FF29A") && !parse_hex_color("#GG0000") && !parse_hex_color("FF0000"),
+            "Invalid hexadecimal colors must be rejected");
+    require_throws([] { (void)rgb(256, 0, 0); }, "RGB channels above 255 must be rejected");
+    require_throws([] { (void)rgb(0, -1, 0); }, "Negative RGB channels must be rejected");
+    console.set_default_style({});
+    sink.str({}); sink.clear();
+    console.print("[#FF29A2]hex[/] [white on #010203]rgb background[/] [blink]blink[/]");
+    require(sink.str().find("\x1b[38;2;255;41;162mhex\x1b[0m") != std::string::npos,
+            "Hex markup foreground failed");
+    require(sink.str().find("\x1b[37;48;2;1;2;3mrgb background\x1b[0m") != std::string::npos,
+            "Hex markup background failed");
+    require(sink.str().find("\x1b[5mblink\x1b[0m") != std::string::npos,
+            "Blink markup failed");
+
     // Tree, Columns, Layout and structured logging.
     Tree tree("root");
     tree.add("first");
@@ -128,6 +184,19 @@ int main() {
     branch.add("leaf");
     require(tree.render() == "root\n├── first\n└── branch\n    └── leaf",
             "Tree rendering failed");
+    require(Tree{}.render().empty(), "Empty Tree must render an empty label");
+    Tree single_tree("single");
+    require(single_tree.render() == "single", "Single-node Tree rendering failed");
+    Tree colored_tree("root");
+    colored_tree.add("child").add("leaf");
+    colored_tree.set_guide_color(rgb(12, 34, 56));
+    require(colored_tree.render().find("[#0C2238]└── [/]") != std::string::npos,
+            "Tree guide RGB style failed");
+    Tree nested_styled_tree("root");
+    auto& nested_styled_branch = nested_styled_tree.add("branch");
+    nested_styled_branch.set_guide_color(Color::yellow).add("leaf");
+    require(nested_styled_tree.render().find("[yellow]└── [/]") != std::string::npos,
+            "Tree child guide style must apply to its descendants");
     Tree stable_tree("stable");
     auto& stable_child = stable_tree.add("child");
     for (int i = 0; i < 32; ++i) stable_tree.add("sibling");
@@ -138,7 +207,35 @@ int main() {
     columns.add("one").add("two").add("three");
     require(columns.render(20) == "one    two    three",
             "Columns rendering failed");
+    Columns multiline_columns(2);
+    multiline_columns.add("A\nB").add("界").add("C");
+    require(multiline_columns.render(20).find("A") == 0 &&
+            multiline_columns.render(20).find("\nB") != std::string::npos,
+            "Columns must preserve multi-line cells");
+    Columns ansi_columns(2);
+    ansi_columns.add("\x1b[31mred\x1b[0m").add("x");
+    require(ansi_columns.render(12).find("red") != std::string::npos,
+            "Columns must retain ANSI styled content");
+    Columns unicode_columns(1);
+    unicode_columns.add("東京").add("A");
+    require(unicode_columns.render(12).find("東京") == 0,
+            "Columns must preserve Unicode cell content");
     require_throws([&] { (void)columns.render(0); }, "Zero-width Columns must throw");
+
+    Matrix matrix({{"1", "2"}, {"3", "4"}}, "Values");
+    require(matrix.row_count() == 2 && matrix.column_count() == 2 &&
+            matrix.render().find("Column 1") != std::string::npos &&
+            matrix.render().find("4") != std::string::npos,
+            "Matrix table rendering failed");
+    sink.str({}); sink.clear();
+    console.print(matrix);
+    require(sink.str().find("Values") != std::string::npos,
+            "Console::print(Matrix) overload failed");
+    require(Matrix({}).render().empty(), "Empty Matrix should render empty output");
+    require(Matrix({{"only row"}}).row_count() == 1, "Single-row Matrix must be accepted");
+    require(Matrix({{"1"}, {"2"}}).column_count() == 1, "Single-column Matrix must be accepted");
+    require_throws([] { (void)Matrix({{"1", "2"}, {"3"}}); },
+                   "Ragged Matrix input must be rejected");
     Layout layout(20, 2);
     layout.add_row({"Name", "State"}).add_row({"Build", "Ready"});
     require(layout.render() == "Name       State\nBuild      Ready",

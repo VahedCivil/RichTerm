@@ -7,3 +7,6 @@
 *.VC.db
 *.VC.VC.opendb
 .DS_Store
+
+/packaging/msys2/ucrt64/richterm-1.0.0.tar.gz
+/packaging/msys2/mingw64/richterm-1.0.0.tar.gz
