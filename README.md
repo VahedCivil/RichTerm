@@ -46,6 +46,8 @@ The format engine follows a practical subset of Python's format mini-language an
 - CMake 3.20 or newer for the CMake workflow.
 - No third-party libraries.
 
+Built and tested in CI on Linux (GCC, Clang), Windows (MSVC) and macOS (AppleClang). Real terminal cursor behavior still requires manual checks in native terminal emulators.
+اگر
 ## Quick start
 
 ```cpp
