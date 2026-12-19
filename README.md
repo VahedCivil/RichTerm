@@ -46,8 +46,6 @@ The format engine follows a practical subset of Python's format mini-language an
 - CMake 3.20 or newer for the CMake workflow.
 - No third-party libraries.
 
-The source has been built and tested locally with GCC 14.2 and Clang 17 on Linux. Windows/MSVC and macOS/AppleClang validation must be completed by the included GitHub Actions workflow before claiming cross-platform CI success. Real terminal cursor behavior still requires manual checks in native terminal emulators.
-
 ## Quick start
 
 ```cpp
